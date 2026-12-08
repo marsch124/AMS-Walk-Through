@@ -13,6 +13,35 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.4", date: "8 Dec 2026", new: [
+            "Plan is new. On top is \"Week\": all 7 days at a glance. Each day is a row with its morning walk-through (a yellow chip with the list name and the time) and its evening walk-through (a lilac chip). An empty place shows a dashed \"+ Add\". Tap a chip to pick its list and its time.",
+            "Below the week: \"Your lists, and when they run\". Every list card shows its name, its time, its steps and its minutes, and the seven day letters M T W T F S S.",
+            "A filled day letter means this list runs that day: a morning list in its morning, an evening list in its evening. Tap a letter to put the list on that day or take it off. If another list was there, it is replaced.",
+                        "Settings is now the fifth tab at the bottom: Today, Board, Plan, History, Settings.",
+            "The step card has a \"Back\" button (key B on an iPad keyboard). It goes one step back and takes back that step's Done or Skip.",
+            "After Done, the green strip shows two clear buttons: \"Add a note\" (a pencil) and \"Not done\".",
+            "Skip now asks \"Why skip?\" with four reasons: Busy, Not needed today, Later, Other. A button \"Skip the whole walk-through\" skips all the steps left with one reason and ends it.",
+            "\"Add a step for today\" has a \"New step\" button at the top. A brand-new step made there is used for today and is also kept in the step library.",
+            "Two new apps a step can open: Fantastical and Garmin Connect. In Settings, \"Calendar steps open\" picks Calendar or Fantastical; calendar steps and the Calendar tile follow.",
+            "Board: 7-day lines now also on small tiles, and on Wealth, Habits, Sleep, Training and PackTrack (where their apps share the figures).",
+            "Board and steps: your own apps show their real app icon instead of a symbol.",
+            "How it works: a short new part \"Garmin sleep tip\". Last night's sleep only reaches Apple Health after Garmin Connect was opened. Walk Through cannot make Garmin sync by itself, so the ready-made morning lists start with a step \"Garmin Connect: sync last night's sleep\".",
+            "New signs in How it works: yellow is morning, lilac is evening, a filled day letter means the list runs that day, a dashed \"+ Add\" is an empty place, and a real app icon means that app.",
+        ], changed: [
+            "Plan used to be a week grid of 14 cells with a list of lists under it. It is now the week of rows with chips, and list cards with day letters. Picking a list for a place is done with the chips and the day letters.",
+            "Morning is yellow and evening is lilac everywhere: Today's big card, the step card, the Plan chips and list cards, and the Board's Morning / Evening switch. Before, both were violet or indigo.",
+            "The gear on Today and on the Board is gone. Settings is a tab now.",
+            "\"Copy a day\" is still there: touch a day's name in the week.",
+            "iPad Board: 6 small tiles in a row. Before, it showed 3.",
+            "The ready-made morning lists now start with the Garmin Connect sleep step.",
+        ], fixed: [
+            "Plan, Duplicate (touch and hold a list): pressing Cancel in the copy still kept the copy. Now the copy is only kept after Save.",
+            "Plan, Ready-made: the same. A ready-made list is now only kept after Save.",
+            "iPad Board showed only 3 small tiles in a row. It now shows 6.",
+            "\"Add a note\" was hard to see after Done. It is now a clear button.",
+            "The reason for a skip was easy to miss. Skip now asks a clear question.",
+            "The iPad picture test stopped at the list editor's Cancel. Fixed.",
+        ]),
         ChangeEntry(version: "0.3", date: "8 Dec 2026", new: [
             "Board: touch and hold a tile without moving your finger, and a small menu opens with \"Course\" and \"Open\". \"Course\" opens that app's course in the browser: a practice screen where you try every part without touching your own data.",
             "How it works starts with a line \"Course: learn it with a practice screen\" that opens Walk Through's own course.",

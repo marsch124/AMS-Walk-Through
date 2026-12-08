@@ -9,7 +9,6 @@ struct BoardScreen: View {
     @EnvironmentObject private var walk: Walk
     @Environment(\.colorScheme) private var scheme
     @Environment(\.horizontalSizeClass) private var width
-    var openSettings: () -> Void
     @State private var order: [String] = []
     @State private var dragging: String?
     @State private var choosing = false
@@ -18,8 +17,9 @@ struct BoardScreen: View {
     @State private var part: PartOfDay?
 
     private var shownPart: PartOfDay { part ?? walk.now.slot.part }
-    /// Three columns on the iPhone, six on the iPad's wide screen (0.2).
-    private var perRow: Int { width == .regular ? 6 : 3 }
+    /// Three columns on the iPhone, six on a wide screen (0.4: by the real width, so the iPad always gets six).
+    @State private var wideEnough = false
+    private var perRow: Int { wideEnough ? 6 : 3 }
     private var board: BoardPlan { store.data.board }
 
     var body: some View {
@@ -37,12 +37,12 @@ struct BoardScreen: View {
                         Label("Tiles", systemImage: "checklist").font(.subheadline.weight(.bold)).foregroundStyle(.white)
                             .padding(.horizontal, 10).frame(height: 34).background(Theme.board, in: Capsule())
                     }.accessibilityIdentifier("board-choose")
-                    GearButton(action: openSettings)
                 }
                 Picker("Board", selection: Binding(get: { shownPart }, set: { saveOrder(); part = $0; order = board.tiles($0) })) {
                     ForEach(PartOfDay.allCases) { p in Label(p.word, systemImage: p.symbol).tag(p) }
                 }
                 .pickerStyle(.segmented).accessibilityIdentifier("board-part")
+                .padding(3).background(Theme.soft(shownPart, scheme), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 if let note { NoticeStrip(text: note, colour: Theme.warn) }
                 glance
                 VStack(spacing: Theme.gap) {
@@ -57,6 +57,7 @@ struct BoardScreen: View {
                     .accessibilityIdentifier("board-hint")
             }
             .padding(Theme.edge)
+            .onGeometryChange(for: Bool.self) { $0.size.width >= 600 } action: { wideEnough = $0 }
         }
         // A tile let go beside the tiles ends the drag too, so nothing stays faded and the order is kept.
         .onDrop(of: [UTType.text], isTargeted: nil) { _ in saveOrder(); return true }
@@ -137,7 +138,8 @@ struct BoardScreen: View {
         note = nil
         // The right page: the page a step with this tile opens, else the app's usual page (0.2).
         let stepLink = store.data.liveSteps.first { $0.tile == t.key && !$0.link.isEmpty }?.link
-        guard let app = AppCatalog.entry(t.app), let address = stepLink ?? app.links.first?.url, let url = URL(string: address) else {
+        guard let app = AppCatalog.entry(t.app), let first = stepLink ?? app.links.first?.url,
+              case let address = AppCatalog.calendarLink(first, fantastical: CalendarChoice.fantastical, evening: shownPart == .evening), let url = URL(string: address) else {
             note = "\(t.name) cannot be opened from here yet."; return
         }
         UIApplication.shared.open(url, options: [:]) { ok in
@@ -199,7 +201,7 @@ private struct TileChooser: View {
             if on { chosen.removeAll { $0 == t.key } } else { chosen.append(t.key) }
         } label: {
             HStack(spacing: 10) {
-                IconBadge(symbol: t.symbol, colour: t.colour, size: 32)
+                AppIconView(app: t.app, symbol: t.symbol, colour: t.colour, size: 32)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(t.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     Text(t.source == .phone ? "figures from this \(Device.name)" : t.source == .web ? "web app \u{00B7} opens only" : "opens the app \u{00B7} figures come later")

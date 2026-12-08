@@ -10,10 +10,13 @@ struct TodayScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.horizontalSizeClass) private var width
     var goToPlan: () -> Void
-    var openSettings: () -> Void
     @State private var asksStartOver = false
     @State private var noteFor: StepResult?
     @State private var noteText = ""
+    /// The step whose Skip was pressed: "Why skip?" is asked before it is skipped (0.4).
+    @State private var askSkip: StepResult?
+    /// "Add a step for today" (0.4: a page with New step at the top, instead of a menu).
+    @State private var addingStep = false
     /// Counts up twice a minute so a page left open follows the clock (morning → evening at 15:00).
     @State private var beat = 0
 
@@ -61,14 +64,22 @@ struct TodayScreen: View {
             Button("Start over", role: .destructive) { walk.startOver() }
             Button("Keep going", role: .cancel) {}
         } message: { Text("The ticks of this \(now.slot.part.lower) are taken away.") }
+        .sheet(item: $askSkip) { r in
+            SkipQuestion(result: r, left: walk.run?.record.results.filter { $0.state == .open }.count ?? 1, part: now.slot.part) { reason, all in
+                if all { walk.skipRest(reason: reason) } else { walk.skip(r, reason: reason) }
+            }
+            .presentationDetents([.medium])
+        }
+        .sheet(isPresented: $addingStep) { AddForTodaySheet().presentationDetents([.medium, .large]) }
     }
+
+    private var part: PartOfDay { now.slot.part }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: now.slot.part.symbol).font(.title3.weight(.bold)).foregroundStyle(Theme.ink(Theme.today, scheme))
+            Image(systemName: now.slot.part.symbol).font(.title3.weight(.bold)).foregroundStyle(Theme.strong(part))
             Text(now.slot.name).font(.title2.weight(.heavy)).accessibilityIdentifier("today-title")
             Spacer()
-            GearButton(action: openSettings)
         }
     }
 
@@ -104,24 +115,28 @@ struct TodayScreen: View {
                 if let h = SwedishHolidays.name(day: now.day), store.data.week.holidaysAsSunday {
                     Label("\(h): Sunday's list", systemImage: "flag.fill").font(.subheadline.weight(.semibold)).accessibilityIdentifier("today-holiday")
                 }
+                HStack(spacing: 4) {
+                    ForEach(steps.prefix(8)) { s in s.icon(size: 30) }
+                }
                 Button { walk.start(list, short: false) } label: {
-                    Label("Start", systemImage: "play.fill").font(.title3.weight(.bold)).foregroundStyle(Theme.today)
+                    Label("Start", systemImage: "play.fill").font(.title3.weight(.bold)).foregroundStyle(Theme.fill(part, scheme))
                         .frame(maxWidth: .infinity).padding(.vertical, 13)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(Theme.onFill(part, scheme), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }.accessibilityIdentifier("today-start")
                 if must.count < steps.count, !must.isEmpty {
                     Button { walk.start(list, short: true) } label: {
                         Label("Short version \u{00B7} \(Words.steps(must.count)) \u{00B7} \(must.reduce(0) { $0 + max(0, $1.minutes) }) min", systemImage: "hare.fill")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.onFill(part, scheme))
                             .frame(maxWidth: .infinity).padding(.vertical, 9)
-                            .background(.white.opacity(0.22), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .background(Theme.onFill(part, scheme).opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }.accessibilityIdentifier("today-short")
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onFill(part, scheme))
             .padding(14)
             .frame(maxWidth: .infinity)
-            .background(Theme.today, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(Theme.fill(part, scheme), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.strong(part), lineWidth: 2))
 
             ForEach(steps) { s in StepRow(step: s, title: s.title, line: s.line, reading: tiles.reading(s.tile), state: .open) }
             otherLists(except: list.id)
@@ -192,32 +207,22 @@ struct TodayScreen: View {
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(Theme.wash(Theme.today, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-        if let k = walk.justSkipped, run.record.results.first(where: { $0.stepID == k.stepID })?.state == .skipped {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.right.circle.fill").font(.title3).foregroundStyle(Theme.skipped)
-                Text("Why?").font(.subheadline.weight(.semibold))
-                ForEach(StepResult.reasons, id: \.self) { why in
-                    Button(why) { walk.skipReason(k, why) }
-                        .font(.footnote.weight(.bold)).foregroundStyle(Theme.ink(Theme.today, scheme))
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(Theme.wash(Theme.today, scheme), in: Capsule())
-                        .accessibilityIdentifier("run-reason-\(why.replacingOccurrences(of: " ", with: "-"))")
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(Theme.wash(Theme.skipped, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
         if let j = walk.justTicked, run.record.results.first(where: { $0.stepID == j.stepID })?.state.isTicked == true {
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Theme.done)
                 Text("\(j.title) ticked").font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer()
-                Button { noteText = ""; noteFor = j } label: { Label("Note", systemImage: "square.and.pencil") }
-                    .font(.subheadline.weight(.bold)).foregroundStyle(Theme.ink(Theme.done, scheme))
-                    .accessibilityIdentifier("run-note")
-                Button("Not done") { walk.notDone(j) }.font(.subheadline.weight(.bold)).foregroundStyle(Theme.ink(Theme.done, scheme))
-                    .accessibilityIdentifier("run-not-done")
+                // Two clear buttons (0.4: he saw only "Not done" before): a filled "Add a note", an outlined "Not done".
+                Button { noteText = ""; noteFor = j } label: {
+                    Label("Add a note", systemImage: "square.and.pencil").font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 6).background(Theme.done, in: Capsule())
+                }
+                .accessibilityIdentifier("run-note")
+                Button { walk.notDone(j) } label: {
+                    Text("Not done").font(.subheadline.weight(.bold)).foregroundStyle(Theme.ink(Theme.done, scheme))
+                        .padding(.horizontal, 10).padding(.vertical, 6).overlay(Capsule().strokeBorder(Theme.done, lineWidth: 1.5))
+                }
+                .accessibilityIdentifier("run-not-done")
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(Theme.wash(Theme.done, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -246,19 +251,13 @@ struct TodayScreen: View {
         .padding(.top, 4)
     }
 
-    /// A step from the library for today only (0.2).
-    @ViewBuilder private func addForToday(_ run: Run) -> some View {
-        let inRun = Set(run.record.results.map(\.stepID))
-        let free = store.data.liveSteps.filter { !inRun.contains($0.id) }.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-        if !free.isEmpty {
-            Menu {
-                ForEach(free) { s in Button { walk.addForToday(s) } label: { Label(s.title + (s.line.isEmpty ? "" : " \u{00B7} " + s.line), systemImage: s.shownSymbol) } }
-            } label: {
-                Label("Add a step for today", systemImage: "plus.circle.fill").font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.ink(Theme.today, scheme)).frame(maxWidth: .infinity).padding(.vertical, 8)
-                    .background(Theme.wash(Theme.today, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }.accessibilityIdentifier("run-add-step")
-        }
+    /// A step for today only (0.2); 0.4: a page with "New step" at the top, then the library.
+    private func addForToday(_ run: Run) -> some View {
+        Button { addingStep = true } label: {
+            Label("Add a step for today", systemImage: "plus.circle.fill").font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.onFill(part, scheme)).frame(maxWidth: .infinity).padding(.vertical, 8)
+                .background(Theme.soft(part, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }.accessibilityIdentifier("run-add-step")
     }
 
     private func step(_ r: StepResult) -> Step? { store.data.step(r.stepID) }
@@ -268,47 +267,54 @@ struct TodayScreen: View {
     }
     private func symbol(of r: StepResult) -> String { step(r)?.shownSymbol ?? AppCatalog.entry(r.app)?.symbol ?? AppCatalog.plainSymbol }
 
+    /// The step card (0.4): washed in the part's colour (yellow morning, lilac evening) with a strong border,
+    /// the app's real icon, the Open button in the app's colour, and Back, Skip, Done low in thumb reach.
     private func bigCard(_ r: StepResult, _ run: Run) -> some View {
         let s = step(r), c = colour(of: r), reading = tiles.reading(s?.tile ?? "")
         let hasLink = !(s?.link.isEmpty ?? true)
+        let ink = Theme.onFill(part, scheme)
         return VStack(spacing: 8) {
-            Text("Step \(run.place) of \(run.total) \u{00B7} about \(walk.minutesLeft) min left").font(.footnote.weight(.semibold)).opacity(0.92)
+            Text("Step \(run.place) of \(run.total) \u{00B7} about \(walk.minutesLeft) min left").font(.footnote.weight(.semibold))
                 .accessibilityIdentifier("run-place")
-            Image(systemName: symbol(of: r)).font(.system(size: 42, weight: .semibold))
-                .frame(width: 88, height: 88).background(.white.opacity(0.22), in: Circle()).accessibilityHidden(true)
+            AppIconView(app: s.map { $0.symbol.isEmpty ? $0.app : "" } ?? r.app, symbol: symbol(of: r), colour: c, size: 76)
             Text(r.title).font(.largeTitle.weight(.heavy)).multilineTextAlignment(.center).minimumScaleFactor(0.6).lineLimit(2)
                 .accessibilityIdentifier("run-title")
             if let line = s?.line, !line.isEmpty { Text(line).font(.title3).multilineTextAlignment(.center) }
-            if reading.hasFigures { StepTilePanel(reading: reading).padding(.top, 4) }
+            if reading.hasFigures { StepTilePanel(reading: reading, colour: c).padding(.top, 4) }
             Spacer(minLength: 10)
             Button { walk.open(r) } label: {
-                Text(s?.openWords ?? "Done").font(.title3.weight(.bold)).foregroundStyle(c)
+                Text(s?.openWords ?? "Done").font(.title3.weight(.bold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).padding(.vertical, 13)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(c, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .keyboardShortcut(hasLink ? .return : .space, modifiers: [])
             .accessibilityIdentifier("run-open")
-            // Low on the card, in thumb reach, as wide buttons (0.2). Keys on an iPad keyboard: S = Skip, Space = Done.
+            // Low on the card, in thumb reach (0.2). Keys on an iPad keyboard: B = Back, S = Skip, Space = Done.
             HStack(spacing: 8) {
-                Button { walk.skip(r) } label: { thumbButton("Skip", "arrow.right.circle.fill") }
+                if run.place > 1 {
+                    Button { walk.back() } label: { thumbButton("Back", "chevron.left", ink: ink, filled: false) }
+                        .keyboardShortcut("b", modifiers: []).accessibilityIdentifier("run-back")
+                }
+                Button { askSkip = r } label: { thumbButton("Skip", "arrow.right.circle", ink: ink, filled: false) }
                     .keyboardShortcut("s", modifiers: []).accessibilityIdentifier("run-skip")
                 if hasLink {
-                    Button { walk.done(r) } label: { thumbButton("Done", "checkmark") }
+                    Button { walk.done(r) } label: { thumbButton("Done", "checkmark", ink: ink, filled: true) }
                         .keyboardShortcut(.space, modifiers: []).accessibilityIdentifier("run-done")
                 }
             }
             .padding(.top, 2)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(ink)
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 440)
-        .background(c, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .background(Theme.fill(part, scheme), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Theme.strong(part), lineWidth: 2.5))
     }
 
-    private func thumbButton(_ word: String, _ symbol: String) -> some View {
-        Label(word, systemImage: symbol).font(.headline).foregroundStyle(.white)
+    private func thumbButton(_ word: String, _ symbol: String, ink: Color, filled: Bool) -> some View {
+        Label(word, systemImage: symbol).font(.headline).foregroundStyle(filled ? Theme.fill(part, scheme) : ink)
             .frame(maxWidth: .infinity).padding(.vertical, 12)
-            .background(.white.opacity(0.22), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(filled ? ink : Theme.card(scheme).opacity(0.85), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func nextCard(_ r: StepResult) -> some View {
@@ -394,7 +400,11 @@ struct StepRow: View {
     var body: some View {
         HStack(spacing: 8) {
             ZStack(alignment: .bottomTrailing) {
-                IconBadge(symbol: symbol ?? step?.shownSymbol ?? AppCatalog.plainSymbol, colour: state == .skipped ? Theme.skipped : c)
+                if state == .skipped {
+                    IconBadge(symbol: symbol ?? step?.shownSymbol ?? AppCatalog.plainSymbol, colour: Theme.skipped)
+                } else {
+                    AppIconView(app: step.map { $0.symbol.isEmpty ? $0.app : "" } ?? "", symbol: symbol ?? step?.shownSymbol ?? AppCatalog.plainSymbol, colour: c)
+                }
                 if state.isTicked {
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 17)).foregroundStyle(.white, Theme.done).offset(x: 5, y: 5)
                 } else if state == .skipped {
@@ -453,13 +463,96 @@ struct NoticeStrip: View {
     }
 }
 
-struct GearButton: View {
-    var action: () -> Void
+/// "Why skip?" (0.4): asked as a clear question BEFORE the step is skipped. One answer, then skip this step
+/// or the whole walk-through (every step left).
+struct SkipQuestion: View {
+    let result: StepResult
+    let left: Int
+    let part: PartOfDay
+    var answer: (_ reason: String, _ all: Bool) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @State private var reason = ""
+
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "gearshape.fill").font(.body.weight(.semibold)).foregroundStyle(.white)
-                .frame(width: 34, height: 34).background(Theme.settings, in: Circle())
+        NavigationStack {
+            VStack(spacing: 10) {
+                Text("Why skip \u{201C}\(result.title)\u{201D}?").font(.title3.weight(.bold)).multilineTextAlignment(.center)
+                    .accessibilityIdentifier("skip-question")
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                    ForEach(StepResult.reasons, id: \.self) { why in
+                        Button { reason = reason == why ? "" : why } label: {
+                            Text(why.prefix(1).uppercased() + why.dropFirst()).font(.subheadline.weight(.semibold))
+                                .foregroundStyle(reason == why ? Theme.fill(part, scheme) : Theme.onFill(part, scheme))
+                                .frame(maxWidth: .infinity).padding(.vertical, 10)
+                                .background(reason == why ? Theme.onFill(part, scheme) : Theme.soft(part, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .accessibilityIdentifier("run-reason-\(why.replacingOccurrences(of: " ", with: "-"))")
+                    }
+                }
+                Button { answer(reason, false); dismiss() } label: { Label("Skip this step", systemImage: "arrow.right.circle.fill") }
+                    .buttonStyle(MainButtonStyle(colour: Theme.strong(part).mix(with: .black, by: 0.15)))
+                    .accessibilityIdentifier("skip-step")
+                if left > 1 {
+                    Button { answer(reason, true) ; dismiss() } label: {
+                        Label("Skip the whole walk-through (\(left) steps)", systemImage: "forward.end.fill").font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity).padding(.vertical, 9)
+                    }
+                    .buttonStyle(.bordered).tint(Theme.warn)
+                    .accessibilityIdentifier("skip-all")
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(Theme.edge)
+            .background(Theme.page(scheme).ignoresSafeArea())
+            .navigationTitle("Skip").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("skip-cancel") } }
         }
-        .accessibilityLabel("Settings").accessibilityIdentifier("settings-button")
+    }
+}
+
+/// "Add a step for today" (0.4): New step at the top (a new step is also kept in the library), then the library.
+struct AddForTodaySheet: View {
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var walk: Walk
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @State private var making: Step?
+
+    var body: some View {
+        let inRun = Set(walk.run?.record.results.map(\.stepID) ?? [])
+        let free = store.data.liveSteps.filter { !inRun.contains($0.id) }.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: Theme.gap) {
+                    Button { making = Step(title: "", line: "") } label: { Label("New step", systemImage: "plus") }
+                        .buttonStyle(MainButtonStyle(colour: Theme.plan)).accessibilityIdentifier("today-new-step")
+                    if !free.isEmpty { PartHeading(text: "From your steps", colour: Theme.plan) }
+                    ForEach(free) { s in
+                        Button { walk.addForToday(s); dismiss() } label: {
+                            HStack(spacing: 8) {
+                                s.icon()
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(s.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                                    if !s.line.isEmpty { Text(s.line).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                                }
+                                Spacer(minLength: 4)
+                                Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(Theme.ink(Theme.plan, scheme))
+                            }
+                            .padding(6)
+                            .background(Theme.card(scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain).accessibilityIdentifier("today-add-\(s.id)")
+                    }
+                }
+                .padding(Theme.edge)
+            }
+            .background(Theme.page(scheme).ignoresSafeArea())
+            .navigationTitle("Add a step for today").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("add-today-cancel") } }
+            .sheet(item: $making) { s in
+                StepEditor(step: s, onSaved: { saved in walk.addForToday(saved); dismiss() })
+            }
+        }
     }
 }

@@ -249,7 +249,7 @@ struct HistoryScreen: View {
                 ForEach(list) { s in
                     HStack(spacing: 8) {
                         let e = AppCatalog.entry(s.app)
-                        IconBadge(symbol: e?.symbol ?? AppCatalog.plainSymbol, colour: Color(hex: e?.hex ?? AppCatalog.plainHex))
+                        AppIconView(app: s.app, symbol: e?.symbol ?? AppCatalog.plainSymbol, colour: Color(hex: e?.hex ?? AppCatalog.plainHex))
                         Text(s.title).font(.body)
                         Spacer(minLength: 4)
                         Text(s.times == 1 ? "1 time" : "\(s.times) times").font(.subheadline).foregroundStyle(Theme.ink(c, scheme))
@@ -257,7 +257,7 @@ struct HistoryScreen: View {
                     // A hint for a step skipped often (0.2): make it optional, or take it out in Plan.
                     if s.times >= 3, let st = store.data.step(s.stepID) {
                         HStack(spacing: 6) {
-                            Image(systemName: "lightbulb.fill").font(.caption).foregroundStyle(Theme.part)
+                            Image(systemName: "lightbulb.fill").font(.caption).foregroundStyle(Theme.history)
                             Text(st.must ? "Often skipped: make it optional?" : "Often skipped, already optional: take it out in Plan?")
                                 .font(.footnote).foregroundStyle(.secondary)
                             Spacer(minLength: 4)
@@ -363,7 +363,7 @@ private struct DaySheet: View {
     private func stepRow(_ r: StepResult) -> some View {
         let e = AppCatalog.entry(r.app)
         return HStack(spacing: 8) {
-            IconBadge(symbol: e?.symbol ?? AppCatalog.plainSymbol, colour: Color(hex: e?.hex ?? AppCatalog.plainHex), size: 30)
+            AppIconView(app: r.app, symbol: e?.symbol ?? AppCatalog.plainSymbol, colour: Color(hex: e?.hex ?? AppCatalog.plainHex), size: 30)
             VStack(alignment: .leading, spacing: 0) {
                 Text(r.title + (r.extra ? " \u{00B7} today only" : "")).font(.body)
                 if !r.note.isEmpty { Text("\u{201C}" + r.note + "\u{201D}").font(.footnote).foregroundStyle(.secondary) }

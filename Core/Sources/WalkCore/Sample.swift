@@ -10,6 +10,7 @@ public extension WalkData {
             Step(id: "step_" + id, title: title, line: line, app: app, link: link, must: must, minutes: min, tile: tile, symbol: symbol, colour: colour, now: now)
         }
         let steps = [
+            s("garmin", "Garmin Connect", "Sync last night\u{2019}s sleep", "garmin", AppCatalog.garminOpen, min: 1, tile: "sleep"),
             s("habits", "Tracking", "Tick today\u{2019}s habits", "tracking", "amstracking://today", min: 2, tile: "habits"),
             s("tasks", "PARAGON", "Pick tomorrow\u{2019}s three tasks", "paragon", "amspara:///list/today", min: 3, tile: "tasks"),
             s("cal", "Calendar", "Look at tomorrow", "calendar", "calshow://", min: 1, tile: "calendar"),
@@ -35,8 +36,8 @@ public extension WalkData {
             l("workeve", "Workday evening", .evening, ["habits", "tasks", "cal", "budget", "diary", "night"]),
             l("frieve", "Friday evening", .evening, ["habits", "budget", "wealth", "subs", "tasks", "cal", "night"]),
             l("sunday", "Sunday review", .evening, ["habits", "inbox", "seed", "parcels", "health", "reading", "cal", "night"]),
-            l("workmorn", "Workday morning", .morning, ["weather", "caltoday", "training", "tasks"]),
-            l("weekendmorn", "Weekend morning", .morning, ["weather", "caltoday", "reading"]),
+            l("workmorn", "Workday morning", .morning, ["garmin", "weather", "caltoday", "training", "tasks"]),
+            l("weekendmorn", "Weekend morning", .morning, ["garmin", "weather", "caltoday", "reading"]),
         ]
         var week = WeekPlan(modifiedAt: now)
         for d in 1...5 { week.lists["\(d)m"] = "list_workmorn" }
@@ -88,11 +89,11 @@ public extension TileReading {
         case "budget": return TileReading(figure: "3 450 kr", line: "left \u{00B7} 9 days to payday", graphic: .bar(0.62), updated: now)
         case "calendar": return TileReading(figure: "3 events", line: "first 09:00 Dentist", graphic: .strip([0.18...0.28, 0.45...0.65, 0.8...0.88]), updated: now, week: [3, 1, 4, 2, 0, 1, 2])
         case "tasks": return TileReading(figure: "4 tomorrow", line: "3 picked", graphic: .dots(total: 4, filled: 3), updated: now)
-        case "habits": return TileReading(figure: "7 of 7", line: "all done today", graphic: .dots(total: 7, filled: 7), nothingOpen: true, updated: now)
+        case "habits": return TileReading(figure: "7 of 7", line: "all done today", graphic: .dots(total: 7, filled: 7), nothingOpen: true, updated: now, week: [5, 6, 7, 4, 6, 7, 7])
         case "sleep": return TileReading(figure: "6 h 20", line: "last night \u{00B7} goal 6 h", graphic: .bar(1), updated: now, week: [5.8, 6.4, 7.1, 6.0, 5.5, 6.9, 6.3])
-        case "training": return TileReading(figure: "Swim 45", line: "tomorrow 06:30", graphic: .dots(total: 7, filled: 4), updated: now)
+        case "training": return TileReading(figure: "Swim 45", line: "tomorrow 06:30", graphic: .dots(total: 7, filled: 4), updated: now, week: [60, 0, 45, 90, 30, 0, 75])
         case "weather": return TileReading(figure: "\u{2212}2\u{00B0} / 3\u{00B0}", line: "snow 14\u{2013}17", graphic: .strip([0.5...0.69]), updated: now)
-        case "packtrack": return TileReading(figure: "2 parcels", line: "next: Thursday", graphic: .dots(total: 2, filled: 1), updated: now)
+        case "packtrack": return TileReading(figure: "2 parcels", line: "next: Thursday", graphic: .dots(total: 2, filled: 1), updated: now, week: [1, 2, 3, 3, 2, 2, 2])
         case "countdown": return TileReading(figure: "12 days", line: "to the trip home", graphic: .bar(0.7), updated: now)
         case "subscriptions": return TileReading(figure: "129 kr", line: "renews in 3 days", graphic: .bar(0.9), updated: now)
         case "health": return TileReading(figure: "9 days", line: "to the check-up", graphic: .bar(0.55), updated: now)

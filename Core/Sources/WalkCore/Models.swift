@@ -201,6 +201,35 @@ public struct WeekPlan: Codable, Equatable {
     public func reminds(_ slot: Slot) -> Bool { lists[slot.key] != nil && !quiet.contains(slot.key) }
     /// Is this day ("2026-12-24") inside an away span?
     public func isAway(_ day: String) -> AwaySpan? { away.first { $0.contains(day) } }
+    /// The weekdays (1 = Monday … 7 = Sunday) on which a list runs in this part of the day (0.4: the day letters).
+    public func days(of listID: String, part: PartOfDay) -> [Int] {
+        (1...7).filter { lists[Slot($0, part).key] == listID }
+    }
+    /// The time a list usually reminds at: its first day's time, or the part's default.
+    public func usualTime(of listID: String, part: PartOfDay) -> Int {
+        if let d = days(of: listID, part: part).first { return time(Slot(d, part)) }
+        return part == .morning ? WeekPlan.defaultMorning : WeekPlan.defaultEvening
+    }
+    /// A tap on a day letter (0.4): puts the list on that day (replacing what was there, with the list's usual time)
+    /// or takes it off (only when that day really runs this list). Returns the list that was replaced, if any.
+    @discardableResult
+    public mutating func setDay(_ weekday: Int, list listID: String, part: PartOfDay, on: Bool) -> String? {
+        guard (1...7).contains(weekday) else { return nil }
+        let key = Slot(weekday, part).key
+        if on {
+            let before = lists[key]
+            guard before != listID else { return nil }
+            let t = usualTime(of: listID, part: part)
+            let wasQuiet = days(of: listID, part: part).first.map { quiet.contains(Slot($0, part).key) } ?? false
+            lists[key] = listID; times[key] = t
+            quiet.removeAll { $0 == key }; if wasQuiet { quiet.append(key) }
+            return before
+        } else {
+            guard lists[key] == listID else { return nil }
+            lists[key] = nil; times[key] = nil; quiet.removeAll { $0 == key }
+            return nil
+        }
+    }
     /// Copies one day's two places (list, time, quiet) to other days.
     public mutating func copy(day from: Int, to days: [Int]) {
         for d in days where d != from {
@@ -288,7 +317,7 @@ public struct StepResult: Codable, Equatable, Identifiable {
     public var state: StepState
     /// A short note after Done ("what I did"), shown in History (0.2).
     public var note: String
-    /// Why it was skipped: "no time", "not needed", "later" or "" (0.2).
+    /// Why it was skipped: one of `reasons` (or an older word such as "no time"), or "" (0.2).
     public var reason: String
     /// Added for this day only, not in the list (0.2).
     public var extra: Bool
@@ -302,7 +331,8 @@ public struct StepResult: Codable, Equatable, Identifiable {
         stepID = try c.get(.stepID, ""); title = try c.get(.title, ""); app = try c.get(.app, ""); state = try c.get(.state, .open)
         note = try c.get(.note, ""); reason = try c.get(.reason, ""); extra = try c.get(.extra, false)
     }
-    public static let reasons = ["no time", "not needed", "later"]
+    /// The answers to "Why skip?" (0.4: a clear question with four answers; older walk-throughs keep their words).
+    public static let reasons = ["busy", "not needed today", "later", "other"]
 }
 
 /// One walk-through of one slot on one day. id = "2026-12-08-e": one per day and part, so two devices meet in it.

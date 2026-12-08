@@ -82,6 +82,19 @@ final class Walk: ObservableObject {
         if !ticked.isEmpty { autoTicks += 1 }
     }
 
+    /// Skip with the answer to "Why skip?" (0.4: asked before the skip, as a clear question).
+    func skip(_ r: StepResult, reason: String) { problem = nil; clearWaiting(); change { $0.skip(r.stepID, reason: reason) }; justTicked = nil; justSkipped = nil }
+    /// "Skip the whole walk-through" (0.4): every step left is skipped with the one reason.
+    func skipRest(reason: String) { problem = nil; clearWaiting(); change { $0.skipRest(reason: reason) }; justTicked = nil; justSkipped = nil }
+    /// Back (0.4): the step before is up again, its Done or Skip taken back; it is not ticked by itself again.
+    func back() {
+        problem = nil; clearWaiting()
+        guard var run = run, let id = run.back() else { return }
+        keptOpen.insert(id)
+        store.save(run: run.record)
+        justTicked = nil; justSkipped = nil
+    }
+
     func done(_ r: StepResult) { problem = nil; clearWaiting(); change { $0.tick(r.stepID) }; justTicked = r; justSkipped = nil }
     func skip(_ r: StepResult) { problem = nil; clearWaiting(); change { $0.skip(r.stepID) }; justTicked = nil; justSkipped = r }
     /// "Not done": the step is up again and stays up — it is not ticked by itself a second time.
@@ -105,10 +118,11 @@ final class Walk: ObservableObject {
     func open(_ r: StepResult) {
         problem = nil
         guard let step = store.data.step(r.stepID), !step.link.isEmpty else { done(r); return }
-        guard let url = URL(string: step.link) else { problem = "The address of \u{201C}\(step.title)\u{201D} cannot be read. Change it in Plan."; return }
+        let address = AppCatalog.calendarLink(step.link, fantastical: CalendarChoice.fantastical, evening: now.slot.part == .evening)
+        guard let url = URL(string: address) else { problem = "The address of \u{201C}\(step.title)\u{201D} cannot be read. Change it in Plan."; return }
         defaults.set(r.stepID, forKey: "waiting.step"); defaults.set(record?.id, forKey: "waiting.run")
         defaults.set(Date(), forKey: "waiting.at"); defaults.set(false, forKey: "waiting.left")
-        let name = step.appName.isEmpty ? step.title : step.appName
+        let name = address != step.link ? "Fantastical" : (step.appName.isEmpty ? step.title : step.appName)
         UIApplication.shared.open(url, options: [:]) { [weak self] ok in
             Task { @MainActor in
                 guard let self, !ok else { return }
@@ -243,4 +257,10 @@ final class ReminderTaps: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .sound]
     }
+}
+
+/// "Calendar steps open: Calendar / Fantastical" (0.4, Settings). Kept on this device.
+enum CalendarChoice {
+    static let key = "calendar.fantastical"
+    static var fantastical: Bool { UserDefaults.standard.bool(forKey: key) }
 }

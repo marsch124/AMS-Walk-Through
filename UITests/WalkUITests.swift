@@ -35,7 +35,7 @@ final class WalkUITests: XCTestCase {
         XCTAssertEqual(find(app, "run-title").label, "Calendar")
         find(app, "run-not-done").tap()                       // the tick is taken back: PARAGON is up again
         XCTAssertEqual(find(app, "run-title").label, "PARAGON")
-        find(app, "run-skip").tap()
+        find(app, "run-skip").tap(); find(app, "skip-question"); find(app, "skip-step").tap()
         for _ in 0..<4 { find(app, "run-done").tap() }
         XCTAssertEqual(find(app, "finished-title").label, "Done for tonight")
     }
@@ -87,8 +87,28 @@ final class WalkUITests: XCTestCase {
         app = launch(["-tab", "board"])
         app.segmentedControls["board-part"].buttons.element(boundBy: 0).tap(); find(app, "tile-wealth")
         app = launch(["-running"])
-        find(app, "run-skip").tap(); find(app, "run-reason-no-time").tap()
+        find(app, "run-skip").tap(); find(app, "run-reason-busy").tap(); find(app, "skip-step").tap()
         find(app, "run-pause").tap(); find(app, "run-carry-on")
+    }
+
+    /// 0.4: day letters, Back, skip the whole walk-through, New step for today, Settings as a tab.
+    func testNewOf04() {
+        var app = launch(["-tab", "plan"])
+        let sat = find(app, "plan-day-list_sunday-6")
+        sat.tap()                                            // Sunday review now also runs on Saturday evening
+        XCTAssertTrue(find(app, "week-cell-6e").label.contains("Sunday review"))
+        find(app, "plan-day-list_sunday-6").tap()            // and off again
+        XCTAssertTrue(find(app, "week-cell-6e").label.contains("empty"))
+        app.tabBars.buttons["Settings"].tap(); find(app, "settings-calendar-app")
+        app = launch()
+        find(app, "today-start").tap()
+        find(app, "run-done").tap()
+        XCTAssertEqual(find(app, "run-title").label, "Calendar")
+        find(app, "run-back").tap()
+        XCTAssertEqual(find(app, "run-title").label, "PARAGON")
+        find(app, "run-add-step").tap(); find(app, "today-new-step"); find(app, "add-today-cancel").tap()
+        find(app, "run-skip").tap(); find(app, "run-reason-later").tap(); find(app, "skip-all").tap()
+        XCTAssertEqual(find(app, "finished-title").label, "Done for tonight")
     }
 
     /// The pictures for How it works and for checking by eye — only with TEST_RUNNER_SHOTS=<folder>.
@@ -113,13 +133,23 @@ final class WalkUITests: XCTestCase {
             find(app, "place-cancel").tap()
             find(app, "plan-list-list_workeve").tap(); find(app, "list-step-step_tasks"); shot("list", look)
             find(app, "list-step-step_tasks").tap(); find(app, "step-save"); shot("step", look)
-            find(app, "list-cancel").tap()
+            // 0.4 fix: close the step first — on the iPad the list's Cancel sits under the step sheet.
+            find(app, "step-cancel").tap()
+            // On the iPad the list sits in the middle column; its Cancel may be gone once nothing changed.
+            let cancel = app.descendants(matching: .any).matching(identifier: "list-cancel").firstMatch
+            if cancel.waitForExistence(timeout: 3), cancel.isHittable { cancel.tap() }
             app = launch(["-tab", "plan"], look: look)
-            find(app, "week-day-1").tap(); find(app, "copy-day-2").tap(); find(app, "copy-day-3").tap(); shot("copy", look)
+            if device == "iphone" { app.swipeUp() }
+            find(app, "plan-day-list_sunday-7"); shot("plan2", look)
+            app = launch(["-tab", "plan"], look: look)
+            find(app, "week-day-5").tap(); find(app, "copy-day-2").tap(); find(app, "copy-day-3").tap(); shot("copy", look)   // Friday: on the iPad Monday sits under the tab bar
+            // The iPad round needs only the screens above; the rest are iPhone pictures.
+            if device == "ipad" { continue }
             app = launch(["-tab", "plan"], look: look)
             find(app, "plan-list-list_workeve").tap(); find(app, "list-try").tap(); find(app, "try-next").tap(); shot("try", look)
             app = launch(["-running"], look: look)
-            find(app, "run-skip").tap(); find(app, "run-reason-no-time"); shot("skip", look)
+            find(app, "run-skip").tap(); find(app, "run-reason-busy"); shot("skip", look)
+            find(app, "skip-cancel").tap(); find(app, "run-add-step").tap(); find(app, "today-new-step"); shot("addtoday", look)
             app = launch(["-tab", "history"], look: look)
             find(app, "history-month-title"); shot("history", look)
             app.swipeUp(); find(app, "history-minutes"); shot("history2", look)

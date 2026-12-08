@@ -7,6 +7,8 @@ import WalkCore
 struct StepEditor: View {
     let original: Step
     var onSavedAsNew: ((String, String) -> Void)?
+    /// Called with the step after a plain Save (0.4: a new step from "Add a step for today" joins today's walk-through).
+    var onSaved: ((Step) -> Void)?
 
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
@@ -29,9 +31,10 @@ struct StepEditor: View {
     @State private var askGone = false
     @State private var wasStored = false
 
-    init(step: Step, onSavedAsNew: ((String, String) -> Void)? = nil) {
+    init(step: Step, onSavedAsNew: ((String, String) -> Void)? = nil, onSaved: ((Step) -> Void)? = nil) {
         original = step
         self.onSavedAsNew = onSavedAsNew
+        self.onSaved = onSaved
         let known = AppCatalog.entry(step.app) != nil
         let key = known ? step.app : (step.link.isEmpty ? "" : "other")
         initialKey = key
@@ -118,7 +121,7 @@ struct StepEditor: View {
         let on = appKey == key
         return Button { pick(key) } label: {
             VStack(spacing: 2) {
-                IconBadge(symbol: symbol, colour: colour)
+                AppIconView(app: key, symbol: symbol, colour: colour)
                 Text(name).font(.caption2).foregroundStyle(.primary)
                     .multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
             }
@@ -248,7 +251,7 @@ struct StepEditor: View {
         let on = tile == key
         return Button { tile = key } label: {
             VStack(spacing: 2) {
-                IconBadge(symbol: symbol, colour: colour, size: 30)
+                AppIconView(app: TileCatalog.entry(key)?.app ?? "", symbol: symbol, colour: colour, size: 30)
                 Text(name).font(.caption2).foregroundStyle(.primary).lineLimit(1)
             }
             .padding(4)
@@ -326,6 +329,7 @@ struct StepEditor: View {
             return
         }
         store.save(step: s)
+        onSaved?(s)
         dismiss()
     }
 

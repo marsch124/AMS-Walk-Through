@@ -10,7 +10,7 @@ struct PlanStepRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            IconBadge(symbol: step.shownSymbol, colour: step.shownColour)
+            step.icon()
             // Wide enough: star and minutes on the right. Too narrow (the iPad's columns): they go under the
             // words and the words may take two lines, so two steps never read the same cut-off name.
             ViewThatFits(in: .horizontal) {

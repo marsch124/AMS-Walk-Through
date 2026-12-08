@@ -20,7 +20,7 @@ final class Rules02Tests: XCTestCase {
         XCTAssertTrue(StepRepeat.monthFirst.isDue(day: "2026-12-07", calendar: cal))
         XCTAssertFalse(StepRepeat.monthFirst.isDue(day: "2026-12-08", calendar: cal))
         var data = WalkData.examples()
-        data.steps[0].repeats = StepRepeat.everyOther(startingWeekOf: at(2026, 12, 15), calendar: cal)   // step_habits
+        data.steps[data.steps.firstIndex { $0.id == "step_habits" }!].repeats = StepRepeat.everyOther(startingWeekOf: at(2026, 12, 15), calendar: cal)
         let list = data.list("list_workeve")!
         XCTAssertEqual(Run.start(list: list, in: data, day: "2026-12-08", part: .evening, now: at(2026, 12, 8, 20)).total, 5)
         XCTAssertEqual(Run.start(list: list, in: data, day: "2026-12-15", part: .evening, now: at(2026, 12, 15, 20)).total, 6)

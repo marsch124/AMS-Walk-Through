@@ -17,6 +17,8 @@ struct ListEditor: View {
     @Binding var incoming: [String]
     @Binding var pending: ListDraftState?
     var newList: WalkList?
+    /// Opens an unsaved list (0.4: Duplicate keeps the copy only after Save).
+    var onDraft: ((WalkList) -> Void)?
     var onOpenList: (String) -> Void
     var onRemoved: () -> Void
 
@@ -36,9 +38,11 @@ struct ListEditor: View {
     init(listID: String, embedded: Bool = false,
          draftIDs: Binding<[String]> = .constant([]), incoming: Binding<[String]> = .constant([]),
          pending: Binding<ListDraftState?> = .constant(nil), newList: WalkList? = nil,
+         onDraft: ((WalkList) -> Void)? = nil,
          onOpenList: @escaping (String) -> Void = { _ in }, onRemoved: @escaping () -> Void = {}) {
         self.listID = listID; self.embedded = embedded
         self._draftIDs = draftIDs; self._incoming = incoming; self._pending = pending; self.newList = newList
+        self.onDraft = onDraft
         self.onOpenList = onOpenList; self.onRemoved = onRemoved
     }
 
@@ -332,9 +336,9 @@ struct ListEditor: View {
     }
 
     private func duplicate() {
+        // 0.4: the copy is a draft until Save (Plan's openDraft); without that path it is saved as before.
         let copy = WalkList(name: shownName + " copy", part: draft.part, stepIDs: draft.stepIDs)
-        store.save(list: copy)
-        onOpenList(copy.id)
+        if let onDraft { onDraft(copy) } else { store.save(list: copy); onOpenList(copy.id) }
     }
 }
 

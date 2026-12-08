@@ -272,7 +272,8 @@ struct BoardTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
-                Image(systemName: entry.symbol).font(.caption.weight(.bold))
+                if AppIconView.has(entry.app) { AppIconView(app: entry.app, symbol: entry.symbol, colour: entry.colour, size: 18) }
+                else { Image(systemName: entry.symbol).font(.caption.weight(.bold)) }
                 Text(entry.name).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
                 if reading.demo {
                     Spacer(minLength: 2)
@@ -285,17 +286,25 @@ struct BoardTile: View {
                 Text(reading.figure).font(size == .large ? .largeTitle.weight(.heavy) : .title3.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.6)
                 Text(reading.line).font(size == .small ? .caption2 : .footnote).lineLimit(2).opacity(0.95)
                 Spacer(minLength: 2)
-                if size != .small, reading.week.count > 1 {
-                    // The 7-day line on wide and large tiles (0.2).
+                if reading.week.count > 1 {
+                    // The 7-day line (0.2 on wide and large tiles; 0.4 on every tile — on a small one it takes the
+                    // place of the small picture).
                     HStack(alignment: .bottom, spacing: 6) {
                         TileGraphicView(graphic: .spark(reading.week), colour: .white, track: .clear).frame(maxWidth: .infinity)
                         Text("7 days").font(.caption2.weight(.semibold)).opacity(0.9)
                     }
+                    .accessibilityIdentifier("tile-week-\(entry.key)")
                 }
-                TileGraphicView(graphic: reading.graphic, colour: .white, track: .white.opacity(0.32))
+                // The small picture, unless the 7-day line already stands there (small tile) or it is a line itself.
+                if reading.week.count < 2 || (size != .small && !reading.graphic.isSpark) {
+                    TileGraphicView(graphic: reading.graphic, colour: .white, track: .white.opacity(0.32))
+                }
             } else {
                 Spacer(minLength: 0)
-                Image(systemName: entry.symbol).font(.system(size: 34, weight: .semibold)).frame(maxWidth: .infinity)
+                Group {
+                    if AppIconView.has(entry.app) { AppIconView(app: entry.app, symbol: entry.symbol, colour: entry.colour, size: 44) }
+                    else { Image(systemName: entry.symbol).font(.system(size: 34, weight: .semibold)) }
+                }.frame(maxWidth: .infinity)
                 Spacer(minLength: 0)
                 Text("Open").font(.caption.weight(.bold)).frame(maxWidth: .infinity)
             }
@@ -312,6 +321,8 @@ struct BoardTile: View {
 /// The tile inside a step card (white on the card's colour).
 struct StepTilePanel: View {
     var reading: TileReading
+    /// 0.4: the panel sits in the app's colour on the yellow or lilac card.
+    var colour: Color = .clear
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(reading.figure).font(.title2.weight(.heavy))
@@ -321,6 +332,10 @@ struct StepTilePanel: View {
         .foregroundStyle(.white)
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(colour == .clear ? Color.white.opacity(0.18) : colour, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
+}
+
+extension TileGraphic {
+    var isSpark: Bool { if case .spark = self { return true }; return false }
 }

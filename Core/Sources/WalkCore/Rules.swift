@@ -148,6 +148,21 @@ public struct Run: Equatable {
     /// "Not done" takes a tick (or a skip) back; the step is up again.
     public mutating func notDone(_ id: String, now: Date = .stamp) { set(id, .open, now) }
 
+    /// Back (0.4): the step before the current one (or the last one, when all are behind) is up again;
+    /// its Done or Skip is taken back. Returns its id, or nil on the first step.
+    @discardableResult
+    public mutating func back(now: Date = .stamp) -> String? {
+        let at = record.results.firstIndex { $0.state == .open } ?? record.results.count
+        guard at > 0 else { return nil }
+        let id = record.results[at - 1].stepID
+        notDone(id, now: now)
+        return id
+    }
+    /// "Skip the whole walk-through" (0.4): every step still open is skipped with the one reason; the walk-through ends.
+    public mutating func skipRest(reason: String = "", now: Date = .stamp) {
+        for r in record.results where r.state == .open { skip(r.stepID, reason: reason, now: now) }
+    }
+
     /// Ticks the current step by itself while its tile says nothing is open, then looks at the next one.
     /// Returns the ids ticked. `nothingOpen` gets a step id.
     @discardableResult

@@ -76,39 +76,41 @@ struct WeekGridView: View {
         .accessibilityIdentifier("week-cell-\(slot.key)")
     }
 
+    /// 0.4: morning places are yellow, evening places lilac (his wish), whatever the list.
     private func filled(_ slot: Slot, _ list: WalkList) -> some View {
-        let c = ListPalette.colour(list.id)
+        let c = Theme.strong(slot.part)
         let picked = list.id == selectedListID
         let reminds = store.data.week.reminds(slot)
         return HStack(spacing: 4) {
-            Image(systemName: slot.part.symbol).font(.caption).foregroundStyle(Theme.ink(c, scheme))
+            Image(systemName: slot.part.symbol).font(.caption).foregroundStyle(Theme.onFill(slot.part, scheme))
             VStack(alignment: .leading, spacing: 0) {
                 Text(list.name.isEmpty ? "Untitled list" : list.name)
-                    .font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                    .font(.caption.weight(.semibold)).foregroundStyle(Theme.onFill(slot.part, scheme))
                     .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
                 if reminds {
-                    Text(Words.clock(store.data.week.time(slot))).font(.caption2).foregroundStyle(.secondary)
+                    Text(Words.clock(store.data.week.time(slot))).font(.caption2).foregroundStyle(Theme.onFill(slot.part, scheme).opacity(0.8))
                 } else {
-                    Image(systemName: "bell.slash.fill").font(.caption2).foregroundStyle(.secondary)
+                    Image(systemName: "bell.slash.fill").font(.caption2).foregroundStyle(Theme.onFill(slot.part, scheme).opacity(0.8))
                 }
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 6).padding(.vertical, 2)
         .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-        .background(Theme.wash(c, scheme), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Theme.fill(slot.part, scheme), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(c.opacity(picked ? 1 : 0.35), lineWidth: picked ? 2 : 1))
+            .strokeBorder(c.opacity(picked ? 1 : 0.5), lineWidth: picked ? 2.5 : 1))
     }
 
     private func empty(_ slot: Slot) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: slot.part.symbol).font(.caption).foregroundStyle(.secondary)
-            Image(systemName: "plus").font(.footnote.weight(.bold)).foregroundStyle(Theme.ink(Theme.plan, scheme))
+            Image(systemName: "plus").font(.footnote.weight(.bold))
+            Text("Add").font(.caption.weight(.semibold))
         }
+        .foregroundStyle(Theme.ink(Theme.strong(slot.part), scheme))
         .frame(maxWidth: .infinity, minHeight: 40)
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(Theme.plan.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+            .strokeBorder(Theme.strong(slot.part).opacity(0.8), style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])))
     }
 }
 

@@ -1,7 +1,7 @@
 import SwiftUI
 import WalkCore
 
-/// Settings, shown in a sheet: reminders, what this iPhone may show on tiles, your data, About.
+/// Settings, the fifth tab (0.4; before, a sheet from a gear): reminders, calendar app, what this iPhone may show on tiles, your data, About.
 struct SettingsScreen: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var tiles: TileCenter
@@ -11,12 +11,16 @@ struct SettingsScreen: View {
     @State private var remindersDenied = false
     @State private var copyNote = ""
     @State private var nudge = ReminderCenter.nudgeOn
+    @AppStorage(CalendarChoice.key) private var fantastical = false
+    /// Shown as a tab: no Done button (there is nothing to close).
+    var asTab = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.gap) {
                     reminders
+                    calendarApp
                     phoneTiles
                     otherTiles
                     yourData
@@ -30,9 +34,25 @@ struct SettingsScreen: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }.accessibilityIdentifier("settings-done")
+                if !asTab {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }.accessibilityIdentifier("settings-done")
+                    }
                 }
+            }
+        }
+    }
+
+    /// Which app a calendar step and the Calendar tile open (0.4, his wish: Fantastical).
+    private var calendarApp: some View {
+        card("Calendar app") {
+            row("calendar.badge.clock", Color(hex: AppCatalog.entry("fantastical")?.hex ?? "B8323C"), "Calendar steps open",
+                fantastical ? "Fantastical, on today" : "Apple Calendar") {
+                Picker("Calendar steps open", selection: $fantastical) {
+                    Text("Calendar").tag(false)
+                    Text("Fantastical").tag(true)
+                }
+                .pickerStyle(.segmented).fixedSize().accessibilityIdentifier("settings-calendar-app")
             }
         }
     }
@@ -291,7 +311,7 @@ private struct LinkTestScreen: View {
                 ForEach(AppCatalog.all) { a in
                     let ok = found[a.key]
                     HStack(spacing: 8) {
-                        IconBadge(symbol: a.symbol, colour: a.colour)
+                        AppIconView(app: a.key, symbol: a.symbol, colour: a.colour)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(a.name).font(.body)
                             Text(a.links.first?.url ?? "no address yet").font(.caption).foregroundStyle(.secondary).lineLimit(1)

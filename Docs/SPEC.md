@@ -1,6 +1,6 @@
-# AMS Walk Through — specification, version 0.2 (build 2, 8 Dec 2026)
+# AMS Walk Through — specification, version 0.4 (build 4, 8 Dec 2026)
 
-This document describes the code as it is in version 0.2. Sections 1 to 15 are the 0.1 text; section 16 lists what 0.2 adds or changes and wins wherever it differs. Where the code and another part contradict each other, both are described and the clash is listed at the end under "Found while writing". Nothing real ever goes into this repository: every example, test and picture uses invented values.
+This document describes the code as it is in version 0.4. Sections 1 to 15 are the 0.1 text; section 16 lists what 0.2 adds or changes; section 17 lists what 0.4 adds or changes (0.3 added only the Board tile menu, 6.2). A later section wins wherever it differs from an earlier one. Where the code and another part contradict each other, both are described and the clash is listed at the end under "Found while writing". Nothing real ever goes into this repository: every example, test and picture uses invented values.
 
 ## 1. What the app is for
 
@@ -221,8 +221,8 @@ The week grid used for the check is the one that is current now, not the one of 
 
 ## 5. Navigation and look in general
 
-- Four tabs, in this order: **Today** (`figure.walk`, violet), **Board** (`square.grid.3x3.fill`, amber), **Plan** (`calendar.day.timeline.left`, indigo), **History** (`circle.grid.3x3.fill`, raspberry). The tab tint follows the tab.
-- A gear (blue circle, 34 x 34, id `settings-button`) on Today and on the Board opens **Settings** as a sheet (on iPad a full page-size sheet, so the guide and its pictures have room). There is no gear on Plan or History.
+- (Changed in 0.4, see 17.2: five tabs, Settings last, no gear.) Four tabs, in this order: **Today** (`figure.walk`, violet), **Board** (`square.grid.3x3.fill`, amber), **Plan** (`calendar.day.timeline.left`, indigo), **History** (`circle.grid.3x3.fill`, raspberry). The tab tint follows the tab.
+- (Gone in 0.4.) A gear (blue circle, 34 x 34, id `settings-button`) on Today and on the Board opens **Settings** as a sheet (on iPad a full page-size sheet, so the guide and its pictures have room). There is no gear on Plan or History.
 - Links from other apps: section 10.
 - Launch arguments: section 11.
 - iPad: Today, Board and Plan use the wide layout (horizontal size class "regular"); History and Settings are centred at most 640 wide.
@@ -336,6 +336,8 @@ Today's step rows (`StepRow`): a large badge in the step's colour with a tick ba
 
 ### 6.3 Plan
 
+(0.4: the Week block and the Lists block described here were redesigned; see 17.3. The place sheet, list editor, step library and step editor below still hold.)
+
 **iPhone** (`plan-screen`): a navigation stack titled "Plan" with three blocks in a scroll: **Week**, **Lists** (with **New list**, `plan-new-list`), and the **Step library** row (`plan-library`, with the number of steps). The library opens as a page; a list opens the list editor as a full page over Plan (full-screen cover) with Cancel and Save.
 
 **iPad**: three columns side by side — left 34 percent (Week and Lists), middle (the open list, or "Pick a list on the left, or make a new one."), right 32 percent (the step library, always showing its heading "Step library"). A list row selects the list (outlined in its colour). The library's plus buttons add to the open list; with no list open, the plus buttons do nothing (and no plus shows as a tick). Rows adapt to the column: when a step row or a list row is too narrow for its words on one line, the star, minutes and "in N lists" (or the places) go under the words and the name may take two lines; in the week grid a list name may take two lines; in the list editor "Duplicate list" and "Remove list" stand one under the other when they do not fit side by side.
@@ -380,7 +382,7 @@ Today's step rows (`StepRow`): a large badge in the step's colour with a tick ba
 - **Day sheet** (`history-day-sheet`, title "Tuesday 8 December", **Done** `history-day-done`): a card for each of the morning and the evening that exist — list name, "Morning · started 07:00", and every step with its app badge, title and its state: green tick; "ticked by itself" and a tick; "skipped" and a grey arrow ring; "not reached" and an empty ring. Both cards use the History colour (raspberry).
 - **Skipped most · last 30 days** card (`history-skipped-card`): up to 5 steps with badge, title and "N times" / "1 time"; empty: "Nothing skipped in the last 30 days."
 
-### 6.5 Settings (sheet, from the gear; **Done** `settings-done`)
+### 6.5 Settings (0.4: the fifth tab, see 17.2; before, a sheet from the gear; **Done** `settings-done`)
 
 Five cards (at most 640 wide):
 1. **Reminders**: switch "Remind me at each walk-through's time" (`settings-reminders`); a red note if iOS notifications are off; "This iPhone only. The times are set per place in Plan." Switching on asks for the notification permission (alert, sound).
@@ -396,6 +398,8 @@ Five cards (at most 640 wide):
 A page of cards, one for each part, with the sentence "The app in a minute. Each part has a picture of the real screen and a few short lines.", then (0.3) an amber row "Course: learn it with a practice screen" (cap badge, `arrow.up.right` at the end, id `guide-course`) that opens Walk Through's own course, https://claude.ai/artifact/Uxt3wZUcDgyFgD4Dov9Aoq, in the browser. Each card: a 36 pt badge, the heading in the part's colour, the picture (day or night file; a tap, `guide-picture-<part>`, shows it bigger in a sheet with its numbered circles and lines and a Done button), "Tap the picture to see it bigger.", then 2 to 5 one-sentence lines (a line with a number starts with the same numbered circle as on the picture). A part with no picture file shows no picture and no gap. In 0.1 the 7 pictures exist as `App/Resources/Guide/guide-<part>-day.png` and `-night.png` (real screens with invented data, all 1206 x 2622 pixels, day and night alike) and show with numbered circles. A line with a number matches the circle with that number; lines about something not on the picture have no number. The card id is `guide-part-<part>`.
 
 Parts, in order (id, title, colour; picture name): `run` A walk-through (violet; guide-run); `today` Today (violet; guide-today); `board` The Board (amber; guide-board); `week` The week grid (indigo; guide-week); `list` A list (blue `2F6FB7`; guide-list); `step` A step (coral `E8604C`; guide-step); `reminders` Reminders (`C0392B`; no picture); `history` History (raspberry; guide-history); `figures` Where the figures come from (`2F8F6B`; no picture); `signs` Signs in this app (`7A5AA6`; the sign list of 5.2, ids `sign-<sign id>`); `words` Words in this app (`4F5BD5`; the five word lines). A test checks that every part has 1 to 5 lines and that the signs part has at least 6 signs.
+
+(0.4: the part `week` is now titled "Plan" and describes the new Plan; a new part `garmin` "Garmin sleep tip" (`2F8F6B`, no picture) stands between `step` and `reminders`; see 17.8 and 17.9. Circle positions and picture names are unchanged.)
 
 ### 6.7 What's new (`whatsnew-screen`)
 
@@ -469,7 +473,7 @@ A tile's small picture is one of: none; a bar (0 to 1); a row of up to 10 dots (
 | tracking | Tracking | `7A5AF8` | `checkmark.circle.fill` | habits | Today: `amstracking://today`; Yesterday: `amstracking://yesterday` |
 | morning | Magic Morning | `E58A2E` | `sunrise.fill` | sleep | Open: `amsmorning://open` |
 | steward | Financial Steward | `2E9E5B` | `banknote.fill` | budget | Open: `amsfinancialsteward://`; To decide: `amsfinancialsteward://open/to-decide`; Cash: `amsfinancialsteward://cash` |
-| calendar | Calendar | `E0453A` | `calendar` | calendar | Apple Calendar: `calshow://`; Fantastical: `x-fantastical://` |
+| calendar | Calendar | `E0453A` | `calendar` | calendar | Apple Calendar: `calshow://` (Fantastical is its own app since 0.4) |
 | triathlon | Triathlon Training | `F0792A` | `figure.run` | training | Today: `amsworkoutsync://today`; Plan: `amsworkoutsync://plan`; Body: `amsworkoutsync://body` |
 | weather | Weather | `4A9BE8` | `cloud.sun.fill` | weather | Apple Weather: `weather://` |
 | health | Health Mgt | `D9506E` | `heart.text.square.fill` | health | Open: `amshealth://` |
@@ -677,3 +681,69 @@ Everything here is in the code. Things that already existed in 0.1 and only got 
 
 ### 16.14 Version
 - `project.yml`: MARKETING_VERSION 0.2, CURRENT_PROJECT_VERSION 2. New tests: `HolidayTests`.
+
+## 17. 0.4 additions (build 4, 8 Dec 2026)
+
+Changes from the owner's field test of 0.2 (design "B"). 0.3 added only the Board tile menu (6.2). Everything here wins over earlier sections.
+
+### 17.1 Morning yellow, evening lilac
+- Morning is yellow and evening is lilac in every place that shows a part: Today's big card and title, the step card, the Plan chips and list cards, and the Board's Morning / Evening switch. Before, both used the violet of Today or the indigo of Plan. The colours are part of the signs "Sunrise, yellow" (`morning`) and "Moon with stars, lilac" (`evening`) in How it works. Morning yellow is `E0A800` (strong) / `FFDC5C` (card); evening lilac `8E6FE0` / `D9CBFA`; deep versions at night (Theme.fill/onFill). So that yellow means only morning, the month view's half circle ("some ticked") is now orange `E07A2E` and the History hint bulb raspberry.
+
+### 17.2 Five tabs, Settings a tab
+- Tabs in order: Today, Board, Plan, History, **Settings**. Settings is the fifth tab; it is no longer a sheet. The gear (`settings-button`) on Today and on the Board is removed. The contents of Settings (6.5) are unchanged apart from the new place; its **Done** button is not needed as a tab.
+
+### 17.3 Plan, redesign
+- **Week** (top): 7 rows, Monday to Sunday. Each row has a morning chip (yellow: list name and time) and an evening chip (lilac). An empty place shows a dashed "+ Add". Tapping a chip or "+ Add" opens the place sheet: pick the list, the reminder time and whether it reminds. This replaces the 14-cell grid of 6.3 (which had cells, a place sheet and reminder times).
+- **Your lists, and when they run**: one card for each list with its name, time, steps and minutes, and the seven letters M T W T F S S. A **filled** letter means the list runs on that day: a morning list in the morning place of that day, an evening list in the evening place. Tapping a letter puts the list on that day, or takes it off when it is already there. If another list was in that place, it is **replaced**.
+- Right under the week, one card holds **Days away** (16.2) and the switch **Public holidays walk Sunday's lists** (16.3).
+- A list card's time is its first day's reminder time. A letter put on keeps that time and that day's reminder on/off; a list on no day says "not planned". When a letter replaces another list, a strip says "<day> <part> was “<old>”; now “<new>”."
+- Lists are sorted mornings first, then evenings, each by name.
+- **Copy a day** stays: touch a day's name (16.8). Its quick buttons are unchanged.
+- The list editor, the step library and the step editor (6.3) are unchanged, except 17.4.
+- iPad: the three columns of 6.3 stay; the left column holds the new Week and lists.
+
+### 17.4 Duplicate and Ready-made: kept only after Save (fix)
+- 0.2/0.3: touch and hold a list, pick **Duplicate**, press **Cancel** in the copy, and the copy stayed in the plan anyway.
+- 0.4: a copy made with Duplicate is a draft. It is stored only when **Save** is pressed; **Cancel** throws it away. The same holds for a list made with **Ready-made** (16.8). (The Duplicate button inside a list editor follows the same rule.)
+
+### 17.5 The step card
+- New **Back** button: goes one step back and takes back that step's Done or Skip (the step is open again). The card now has Back, Skip and Done.
+- After **Done**, the green strip shows two clear buttons: **Add a note** (pencil; 16.5 note) and **Not done** (4.3). Before, only "Not done" was easy to see and the note button, called "Note", was easy to miss.
+- **Skip** now asks a clear question, "Why skip?", with the reasons **Busy**, **Not needed today**, **Later**, **Other**. A button **Skip the whole walk-through** skips every step still open with one reason and ends the walk-through (it then shows as finished; History shows those steps as skipped with that reason). Before, the reasons (no time, not needed, later) were a small strip after the skip.
+- **Add a step for today** (16.5) has a **New step** button at the top. A step made there is placed after the current step for today only, and is also kept in the step library.
+
+### 17.6 More apps a step can open
+- **Fantastical**: a new app in the catalog (`fantastical`, colour `B8323C`, pages Today `x-fantastical3://show?date=today` and Tomorrow `…date=tomorrow`). Settings has "Calendar steps open: Calendar | Fantastical" (this device only, key `calendar.fantastical`). With Fantastical chosen, any `calshow:` address (calendar steps, the Calendar tile) opens Fantastical on today — in the evening on tomorrow (`AppCatalog.calendarLink`). Apple Calendar's old second page "Fantastical" (`x-fantastical://`) is gone from its page list; a step that already uses it keeps working.
+- **Garmin Connect**: a new app in the catalog (`garmin`, colour `1E3A5F`, address `gcm-ciq://`, the only scheme Garmin documents; not yet tried on a real iPhone). `x-fantastical3` and `gcm-ciq` are added to `LSApplicationQueriesSchemes`.
+
+### 17.7 Board
+- **6 small tiles in a row** whenever the Board is at least 600 points wide (measured, so every iPad gets 6; Split View narrower than that gets 3). iPhone stays at 3 (16.6).
+- The 7-day line now shows on **every** tile size; on a small tile it takes the place of the small picture, on a wide or large one it sits above it (a picture that is itself a line is not drawn twice). Wealth, Habits, Sleep, Training and PackTrack have one in the example figures; real ones come where those apps leave a `week` in their glance file (16.7), Sleep from Apple Health.
+- Tiles and steps of the owner's own apps show the **real app icon** (`App/Resources/AppIcons/appicon-<key>.png`, 180 px, copied from each app's own 1024 icon; `AppIconView`). Apple's apps, Fantastical, Garmin Connect, "another app" and a step with its own symbol keep the SF Symbol in the app's colour. The new sign is "A real app icon".
+- The Morning / Evening switch uses yellow and lilac (17.1).
+
+### 17.8 Garmin sleep tip
+- Last night's sleep only reaches Apple Health after Garmin Connect was opened. Walk Through cannot make Garmin sync by itself.
+- The example and ready-made **morning** lists (7, 16.8) therefore start with a step "Garmin Connect: Sync last night's sleep" (id `step_garmin`, app Garmin Connect, must, 1 minute, Sleep tile).
+- How it works has the short part `garmin` ("Garmin sleep tip") saying this in 4 lines.
+
+### 17.9 How it works and signs
+- Part `week` is titled "Plan" and has 5 lines for the new Plan; part `run` mentions Back, "Add a note", "Not done" and the skip question; part `board` mentions the real icons; part `step` mentions Fantastical and Garmin Connect; Today and the Board name the colours yellow and lilac. Every part keeps 1 to 5 lines.
+- Signs: `morning` and `evening` now carry the yellow and lilac; new `dayletter` (filled day letter = the list runs that day), `addchip` (dashed "+ Add" = nothing planned here; replaces the old `empty`), `appicon` (real app icon = that app). `week7` reads "On a tile: the last (or next) seven days".
+- The guide pictures keep their names and circle positions; they are renewed by the picture round.
+
+### 17.10 Fixed in 0.4
+- Duplicate / Ready-made kept a copy after Cancel (17.4).
+- iPad Board showed only 3 small tiles a row (17.7).
+- "Add a note" was not easy to see after Done (17.5).
+- The skip reason went unnoticed (17.5).
+- The iPad picture test stopped at the list editor's Cancel: the step sheet stood over it. The test now closes the step first and starts Plan afresh for the list-card picture.
+
+### 17.12 Run rules (WalkCore)
+- `Run.back()`: the step just before the first open one (or the last step when all are behind) is open again; its reason is cleared; nil on step 1. On this device it is kept open (not ticked by itself again).
+- `Run.skipRest(reason:)`: every open step is skipped with that reason; the walk-through ends.
+- `StepResult.reasons` = busy, not needed today, later, other. Older records keep their words.
+- `WeekPlan.days(of:part:)`, `usualTime(of:part:)`, `setDay(_:list:part:on:)` (returns the list it replaced). Tests: Rules04Tests (3).
+
+### 17.11 Version
+- `project.yml`: MARKETING_VERSION 0.4, CURRENT_PROJECT_VERSION 4. What's new has an entry "0.4" (6.7). The saved file stays format 2 (16.9).

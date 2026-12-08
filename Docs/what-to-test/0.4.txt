@@ -1,0 +1,24 @@
+Version 0.4 of Walk Through: a new Plan, yellow mornings and lilac evenings, Settings as a tab, and a clearer step card.
+
+ON THE IPHONE
+
+1. Plan: see the Week on top. Each day has a yellow morning chip and a lilac evening chip. Tap a chip to pick its list and time. A dashed "+ Add" is an empty place.
+2. Plan: under "Your lists", tap a day letter on a list card. It fills, and the list now runs that day. Tap again to take it off.
+3. Plan: touch and hold a list, pick Duplicate, press Cancel. No copy should stay. Try Ready-made and Cancel the same way.
+4. Bottom tabs: Today, Board, Plan, History, Settings. No gear any more.
+5. Start a walk-through: evening cards are lilac, morning ones yellow. Press Done: a green strip shows "Add a note" and "Not done". Press Back: it goes one step back.
+6. Press Skip: "Why skip?" asks for a reason. Try "Skip the whole walk-through".
+7. "Add a step for today": press "New step" at the top and make one.
+8. Settings > "Calendar steps open": pick Fantastical, then tap the Calendar tile. Make a step that opens Garmin Connect.
+9. Board: look at the small 7-day lines on Wealth, Habits, Sleep, Training and PackTrack, and the real app icons.
+10. Settings > How it works: read "Plan", "Garmin sleep tip" and the new signs.
+
+ON THE IPAD
+
+1. Board: 6 small tiles in a row.
+2. Plan: the week, the lists and the steps side by side. Open a list and press Cancel in it.
+3. Day letters work here too.
+
+NOT IN THIS VERSION
+
+- Walk Through cannot make Garmin sync by itself. Do the Garmin step first in the morning.

@@ -35,7 +35,7 @@ public enum AppCatalog {
         AppEntry(key: "steward", name: "Financial Steward", symbol: "banknote.fill", hex: "2E9E5B",
                  links: [AppLink("Open", "amsfinancialsteward://"), AppLink("To decide", "amsfinancialsteward://open/to-decide"), AppLink("Cash", "amsfinancialsteward://cash")], tile: "budget"),
         AppEntry(key: "calendar", name: "Calendar", symbol: "calendar", hex: "E0453A",
-                 links: [AppLink("Apple Calendar", "calshow://"), AppLink("Fantastical", "x-fantastical://")], tile: "calendar"),
+                 links: [AppLink("Apple Calendar", "calshow://")], tile: "calendar"),
         AppEntry(key: "triathlon", name: "Triathlon Training", symbol: "figure.run", hex: "F0792A",
                  links: [AppLink("Today", "amsworkoutsync://today"), AppLink("Plan", "amsworkoutsync://plan"), AppLink("Body", "amsworkoutsync://body")], tile: "training"),
         AppEntry(key: "weather", name: "Weather", symbol: "cloud.sun.fill", hex: "4A9BE8",
@@ -68,6 +68,10 @@ public enum AppCatalog {
                  links: [AppLink("Today", "amsapnea://today")], tile: ""),
         AppEntry(key: "divelog", name: "Dive Log", symbol: "water.waves", hex: "1F4E9E",
                  links: [AppLink("Open", "amsdivelog://")], tile: ""),
+        AppEntry(key: "fantastical", name: "Fantastical", symbol: "calendar.badge.clock", hex: "B8323C",
+                 links: [AppLink("Today", AppCatalog.fantasticalToday), AppLink("Tomorrow", AppCatalog.fantasticalTomorrow)], tile: "calendar"),
+        AppEntry(key: "garmin", name: "Garmin Connect", symbol: "applewatch.radiowaves.left.and.right", hex: "1E3A5F",
+                 links: [AppLink("Open", AppCatalog.garminOpen)], tile: "sleep"),
         AppEntry(key: "applehealth", name: "Apple Health", symbol: "heart.fill", hex: "E0356B",
                  links: [AppLink("Open", "x-apple-health://")], tile: ""),
     ]
@@ -86,6 +90,17 @@ public enum AppCatalog {
     ].mapValues { "https://claude.ai/artifact/" + $0 }
     /// Walk Through's own course.
     public static let ownCourse = "https://claude.ai/artifact/Uxt3wZUcDgyFgD4Dov9Aoq"
+    /// Fantastical's link for today (0.4).
+    public static let fantasticalToday = "x-fantastical3://show?date=today"
+    /// Garmin Connect's link (0.4): opening it lets the watch's night reach Apple Health.
+    public static let garminOpen = "gcm-ciq://"
+    public static let fantasticalTomorrow = "x-fantastical3://show?date=tomorrow"
+    /// "Calendar steps open: Fantastical" (0.4, Settings): an Apple Calendar address becomes Fantastical on today —
+    /// in the evening on tomorrow (an evening calendar step looks at tomorrow). Any other address stays as it is.
+    public static func calendarLink(_ link: String, fantastical: Bool, evening: Bool = false) -> String {
+        guard fantastical, link.hasPrefix("calshow:") else { return link }
+        return evening ? fantasticalTomorrow : fantasticalToday
+    }
     /// A step without an app, or with an app of his own.
     public static let plainSymbol = "checkmark.seal.fill"
     public static let plainHex = "6B5B95"

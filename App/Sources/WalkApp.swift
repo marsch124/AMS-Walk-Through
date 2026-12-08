@@ -36,17 +36,17 @@ private struct TestLook: ViewModifier {
     func body(content: Content) -> some View { content.preferredColorScheme(TestLook.forced) }
 }
 
-/// Four tabs: Today (walk), Board (tiles), Plan (set it up), History. The gear on Today and Board opens Settings.
+/// Five tabs (0.4): Today (walk), Board (tiles), Plan (set it up), History, Settings. No gear any more.
 struct RootView: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var walk: Walk
     @Environment(\.scenePhase) private var phase
     @State private var tab = RootView.firstTab
-    @State private var showSettings = ProcessInfo.processInfo.arguments.contains("-settings")
 
-    /// `-tab board|plan|history` opens on that tab (pictures and screen tests).
+    /// `-tab board|plan|history|settings` (or `-settings`) opens on that tab (pictures and screen tests).
     private static let firstTab: String = {
         let a = ProcessInfo.processInfo.arguments
+        if a.contains("-settings") { return "settings" }
         guard let i = a.firstIndex(of: "-tab"), i + 1 < a.count else { return "today" }
         return a[i + 1]
     }()
@@ -54,16 +54,16 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Today", systemImage: "figure.walk", value: "today") {
-                TodayScreen(goToPlan: { tab = "plan" }, openSettings: { showSettings = true })
+                TodayScreen(goToPlan: { tab = "plan" })
             }
             Tab("Board", systemImage: "square.grid.3x3.fill", value: "board") {
-                BoardScreen(openSettings: { showSettings = true })
+                BoardScreen()
             }
             Tab("Plan", systemImage: "calendar.day.timeline.left", value: "plan") { PlanScreen() }
             Tab("History", systemImage: "circle.grid.3x3.fill", value: "history") { HistoryScreen() }
+            Tab("Settings", systemImage: "gearshape.fill", value: "settings") { SettingsScreen(asTab: true) }
         }
-        .tint(tab == "board" ? Theme.board : tab == "plan" ? Theme.plan : tab == "history" ? Theme.history : Theme.today)
-        .sheet(isPresented: $showSettings) { SettingsScreen().presentationSizing(.page) }
+        .tint(tab == "board" ? Theme.board : tab == "plan" ? Theme.plan : tab == "history" ? Theme.history : tab == "settings" ? Theme.settings : Theme.today)
         .onChange(of: phase) { _, new in
             if new == .active { walk.cameBack() } else if new == .background { walk.wentAway() }
         }

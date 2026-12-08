@@ -24,8 +24,32 @@ enum Theme {
     static let done = Color(hex: "2E9E5B")
     /// Skipped: a grey mark, in the month view and in a finished list.
     static let skipped = Color(hex: "8A8794")
-    static let part = Color(hex: "E0A21A")        // some steps ticked (month view)
+    static let part = Color(hex: "E07A2E")        // some steps ticked (month view)
     static let warn = Color(hex: "D64545")
+
+    // Morning is yellow, evening is lilac (0.4, his wish) — on Today, the step card, Plan and the Board switch.
+    /// The strong mark colour of a part of the day (borders, filled day letters).
+    static func strong(_ p: PartOfDay) -> Color { p == .morning ? Color(hex: "E0A800") : Color(hex: "8E6FE0") }
+    /// The big card's fill: warm yellow / soft lilac by day, deep versions at night.
+    static func fill(_ p: PartOfDay, _ s: ColorScheme) -> Color {
+        switch (p, s) {
+        case (.morning, .dark): return Color(hex: "5E4C0E")
+        case (.morning, _): return Color(hex: "FFDC5C")
+        case (.evening, .dark): return Color(hex: "43327A")
+        case (.evening, _): return Color(hex: "D9CBFA")
+        }
+    }
+    /// Words on that fill.
+    static func onFill(_ p: PartOfDay, _ s: ColorScheme) -> Color {
+        switch (p, s) {
+        case (.morning, .dark): return Color(hex: "FFE58A")
+        case (.morning, _): return Color(hex: "4F3900")
+        case (.evening, .dark): return Color(hex: "ECE4FF")
+        case (.evening, _): return Color(hex: "35206F")
+        }
+    }
+    /// A light wash of the part's colour, for chips and list cards.
+    static func soft(_ p: PartOfDay, _ s: ColorScheme) -> Color { fill(p, s).opacity(s == .dark ? 0.75 : 0.55) }
 
     // Tight spacing everywhere.
     static let edge: CGFloat = 8
@@ -58,6 +82,32 @@ struct IconBadge: View {
             .background(colour, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
             .accessibilityHidden(true)
     }
+}
+
+/// An app's real icon (0.4, his wish: "the same as the actual app"), or its symbol in its colour when there is
+/// no icon in the app (Apple's apps, Fantastical, Garmin Connect, a step of his own).
+struct AppIconView: View {
+    /// Is the real icon of this app in Walk Through?
+    static func has(_ app: String) -> Bool { !app.isEmpty && UIImage(named: "appicon-\(app)") != nil }
+    var app: String
+    var symbol: String
+    var colour: Color
+    var size: CGFloat = 36
+    var body: some View {
+        if !app.isEmpty, let img = UIImage(named: "appicon-\(app)") {
+            Image(uiImage: img).resizable().interpolation(.high)
+                .frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
+                .accessibilityHidden(true)
+        } else {
+            IconBadge(symbol: symbol, colour: colour, size: size)
+        }
+    }
+}
+extension Step {
+    /// The step's icon: the app's real icon unless the step has its own symbol.
+    func icon(size: CGFloat = 36) -> AppIconView { AppIconView(app: symbol.isEmpty ? app : "", symbol: shownSymbol, colour: shownColour, size: size) }
 }
 
 /// The main button: always full colour, full width.
