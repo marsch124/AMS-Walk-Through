@@ -12,6 +12,7 @@ struct GuideView: View {
             LazyVStack(alignment: .leading, spacing: Theme.gap) {
                 Text("The app in a minute. Each part has a picture of the real screen and a few short lines.")
                     .font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 4)
+                    .accessibilityIdentifier("guide-screen")   // on a ScrollView the id is lost
                 ForEach(Guide.parts) { part in
                     GuidePartCard(part: part) { big = $0 }
                 }
@@ -19,7 +20,6 @@ struct GuideView: View {
             .padding(Theme.edge)
         }
         .background(Theme.page(scheme))
-        .accessibilityIdentifier("guide-screen")
         .navigationTitle("How it works")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $big) { GuideViewer(part: $0) }

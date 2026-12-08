@@ -69,7 +69,9 @@ final class WalkUITests: XCTestCase {
     func testSettingsGuideAndVersion() {
         let app = launch(["-settings"])
         find(app, "settings-reminders")
-        find(app, "settings-guide").tap()
+        app.swipeUp()                                   // How it works sits below the fold
+        find(app, "settings-guide")
+        app.staticTexts["How it works"].firstMatch.tap()   // the link's own id sits on a frame that takes no tap
         find(app, "guide-screen")
     }
 
@@ -99,7 +101,7 @@ final class WalkUITests: XCTestCase {
             find(app, "history-month-title"); shot("history", look)
             app = launch(["-settings"], look: look)
             find(app, "settings-reminders"); shot("settings", look)
-            find(app, "settings-guide").tap(); find(app, "guide-screen"); shot("guide", look)
+            app.swipeUp(); find(app, "settings-guide"); app.staticTexts["How it works"].firstMatch.tap(); find(app, "guide-screen"); shot("guide", look)
         }
     }
 }
