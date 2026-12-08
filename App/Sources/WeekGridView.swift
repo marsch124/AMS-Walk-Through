@@ -1,0 +1,249 @@
+import SwiftUI
+import WalkCore
+
+// The 14 places of the week (7 days x morning, evening) and the sheet that sets one place.
+
+/// A stable colour for a list, from a fixed palette of 8 strong colours (no teal, no grey).
+enum ListPalette {
+    static let hexes = ["E8604C", "7A5AF8", "E58A2E", "2E9E5B", "D9506E", "3F7FE0", "C2378A", "A0673A"]
+    static func hex(_ id: String) -> String {
+        var h: UInt32 = 5381
+        for b in id.utf8 { h = (h &* 33) &+ UInt32(b) }
+        return hexes[Int(h % UInt32(hexes.count))]
+    }
+    static func colour(_ id: String) -> Color { Color(hex: hex(id)) }
+}
+
+/// A card washed in a colour, 8 pt inside.
+struct PlanCard: ViewModifier {
+    var colour: Color
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        content.padding(Theme.edge)
+            .background(Theme.wash(colour, scheme), in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+    }
+}
+extension View {
+    func planCard(_ colour: Color = Theme.plan) -> some View { modifier(PlanCard(colour: colour)) }
+}
+
+struct WeekGridView: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.colorScheme) private var scheme
+    var selectedListID: String? = nil
+    var onOpenList: (String) -> Void = { _ in }
+    @State private var editing: Slot?
+
+    var body: some View {
+        VStack(spacing: 4) {
+            ForEach(1...7, id: \.self) { day in
+                HStack(spacing: 4) {
+                    Text(Slot.dayShort[day - 1])
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(Theme.ink(Theme.plan, scheme))
+                        .frame(width: 32, alignment: .leading)
+                    cell(Slot(day, .morning))
+                    cell(Slot(day, .evening))
+                }
+            }
+        }
+        .sheet(item: $editing) { slot in
+            PlaceSheet(slot: slot, onOpenList: onOpenList)
+        }
+    }
+
+    @ViewBuilder
+    private func cell(_ slot: Slot) -> some View {
+        let list = store.data.list(store.data.week.listID(slot))
+        Button { editing = slot } label: {
+            if let list {
+                filled(slot, list)
+            } else {
+                empty(slot)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(list.map { "\(slot.name), \($0.name)" } ?? "\(slot.name), empty")
+        .accessibilityIdentifier("week-cell-\(slot.key)")
+    }
+
+    private func filled(_ slot: Slot, _ list: WalkList) -> some View {
+        let c = ListPalette.colour(list.id)
+        let picked = list.id == selectedListID
+        let reminds = store.data.week.reminds(slot)
+        return HStack(spacing: 4) {
+            Image(systemName: slot.part.symbol).font(.caption).foregroundStyle(Theme.ink(c, scheme))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(list.name.isEmpty ? "Untitled list" : list.name)
+                    .font(.caption.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                if reminds {
+                    Text(Words.clock(store.data.week.time(slot))).font(.caption2).foregroundStyle(.secondary)
+                } else {
+                    Image(systemName: "bell.slash.fill").font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+        .background(Theme.wash(c, scheme), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(c.opacity(picked ? 1 : 0.35), lineWidth: picked ? 2 : 1))
+    }
+
+    private func empty(_ slot: Slot) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: slot.part.symbol).font(.caption).foregroundStyle(.secondary)
+            Image(systemName: "plus").font(.footnote.weight(.bold)).foregroundStyle(Theme.ink(Theme.plan, scheme))
+        }
+        .frame(maxWidth: .infinity, minHeight: 40)
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(Theme.plan.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+    }
+}
+
+// MARK: - The sheet for one place
+
+struct PlaceSheet: View {
+    let slot: Slot
+    var onOpenList: (String) -> Void
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @State private var listID: String?
+    @State private var time = Date()
+    @State private var remind = true
+    @State private var loaded = false
+
+    private var lists: [WalkList] {
+        store.data.liveLists.sorted {
+            if ($0.part == slot.part) != ($1.part == slot.part) { return $0.part == slot.part }
+            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: Theme.gap) {
+                    PartHeading(text: "Which list", colour: Theme.plan)
+                    ForEach(lists) { l in listRow(l) }
+                    noneRow
+                    Button { makeOwnList() } label: { Label("New list for this place only", systemImage: "plus") }
+                        .buttonStyle(MainButtonStyle(colour: Theme.plan))
+                        .accessibilityIdentifier("place-new-list")
+                    if listID != nil {
+                        PartHeading(text: "Reminder", colour: Theme.plan)
+                        VStack(spacing: Theme.gap) {
+                            HStack(spacing: 8) {
+                                IconBadge(symbol: "clock.fill", colour: Theme.board)
+                                DatePicker("Reminder time", selection: $time, displayedComponents: .hourAndMinute)
+                            }
+                            HStack(spacing: 8) {
+                                IconBadge(symbol: "bell.fill", colour: Theme.history)
+                                Toggle("Remind me", isOn: $remind).tint(Theme.plan)
+                            }
+                        }
+                        .planCard()
+                    }
+                }
+                .padding(Theme.edge)
+            }
+            .background(Theme.page(scheme).ignoresSafeArea())
+            .navigationTitle(slot.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("place-cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { commit(listID); dismiss() }
+                        .fontWeight(.semibold)
+                        .accessibilityIdentifier("place-save")
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .accessibilityIdentifier("place-sheet")
+        .onAppear(perform: load)
+    }
+
+    private func listRow(_ l: WalkList) -> some View {
+        let c = ListPalette.colour(l.id)
+        let n = store.data.steps(of: l).count
+        return Button { listID = l.id } label: {
+            HStack(spacing: 8) {
+                IconBadge(symbol: l.part.symbol, colour: c)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(l.name.isEmpty ? "Untitled list" : l.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                    Text("\(Words.steps(n)) · about \(store.data.minutes(of: l)) min").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if listID == l.id { Image(systemName: "checkmark").font(.headline).foregroundStyle(Theme.ink(Theme.plan, scheme)) }
+            }
+            .padding(6)
+            .background(Theme.wash(c, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("place-list-\(l.id)")
+    }
+
+    private var noneRow: some View {
+        Button { listID = nil } label: {
+            HStack(spacing: 8) {
+                IconBadge(symbol: "slash.circle.fill", colour: Theme.settings)
+                Text("No walk-through").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                Spacer(minLength: 4)
+                if listID == nil { Image(systemName: "checkmark").font(.headline).foregroundStyle(Theme.ink(Theme.plan, scheme)) }
+            }
+            .padding(6)
+            .background(Theme.wash(Theme.settings, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("place-none")
+    }
+
+    private func load() {
+        guard !loaded else { return }
+        loaded = true
+        let w = store.data.week
+        listID = store.data.list(w.listID(slot)) != nil ? w.listID(slot) : nil
+        time = Self.date(from: w.time(slot))
+        remind = !w.quiet.contains(slot.key)
+    }
+
+    private func makeOwnList() {
+        let l = WalkList(name: slot.name, part: slot.part)
+        store.save(list: l)
+        commit(l.id)
+        dismiss()
+        onOpenList(l.id)
+    }
+
+    private func commit(_ id: String?) {
+        let key = slot.key
+        let m = Self.minutes(from: time)
+        let rem = remind
+        store.setWeek { w in
+            w.quiet.removeAll { $0 == key }
+            if let id {
+                w.lists[key] = id
+                w.times[key] = m
+                if !rem { w.quiet.append(key) }
+            } else {
+                w.lists[key] = nil
+                w.times[key] = nil
+            }
+        }
+    }
+
+    static func date(from minutes: Int) -> Date {
+        Calendar.current.date(bySettingHour: (minutes / 60) % 24, minute: minutes % 60, second: 0, of: Date()) ?? Date()
+    }
+    static func minutes(from date: Date) -> Int {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+}

@@ -1,0 +1,252 @@
+import SwiftUI
+import WalkCore
+import EventKit
+import HealthKit
+import CoreLocation
+
+/// The moment the app works with. `-demoTime 2026-12-08T20:31` fixes it for pictures and screen tests.
+enum AppClock {
+    static let fixed: Date? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-demoTime"), i + 1 < args.count else { return nil }
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return f.date(from: args[i + 1])
+    }()
+    static var now: Date { fixed ?? Date() }
+}
+
+/// Reads the figures for the tiles. Version 0.1: Calendar, Sleep and Weather come from the iPhone itself;
+/// every other tile has no figures yet and shows its name and "Open".
+/// Nothing is asked for by itself: each permission is asked only when he presses its "Allow" row in Settings.
+@MainActor
+final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published private(set) var readings: [String: TileReading] = [:]
+    @Published private(set) var updated: Date?
+    @Published private(set) var calendarAllowed = false
+    @Published private(set) var weatherAllowed = false
+    @Published var healthAsked = UserDefaults.standard.bool(forKey: "tiles.healthAsked")
+
+    private let events = EKEventStore()
+    private let health = HKHealthStore()
+    private let location = CLLocationManager()
+    private var lastPart: PartOfDay = .evening
+    private let demo = Store.isDemo || Store.isUITesting
+
+    override init() {
+        super.init()
+        location.delegate = self
+        location.desiredAccuracy = kCLLocationAccuracyReduced
+        refreshPermissions()
+        if demo { for t in TileCatalog.all { readings[t.key] = .sample(t.key, now: AppClock.now) }; updated = AppClock.now }
+    }
+
+    func reading(_ key: String) -> TileReading { readings[key] ?? .empty }
+
+    private func refreshPermissions() {
+        calendarAllowed = EKEventStore.authorizationStatus(for: .event) == .fullAccess
+        let s = location.authorizationStatus
+        weatherAllowed = s == .authorizedWhenInUse || s == .authorizedAlways
+    }
+
+    // MARK: Asking (only from Settings)
+
+    func allowCalendar() async {
+        _ = try? await events.requestFullAccessToEvents()
+        refreshPermissions(); await refresh(part: lastPart)
+    }
+    func allowHealth() async {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        try? await health.requestAuthorization(toShare: [], read: [HKCategoryType(.sleepAnalysis)])
+        healthAsked = true; UserDefaults.standard.set(true, forKey: "tiles.healthAsked")
+        await refresh(part: lastPart)
+    }
+    func allowWeather() {
+        if location.authorizationStatus == .notDetermined { location.requestWhenInUseAuthorization() } else { location.requestLocation() }
+    }
+
+    // MARK: Reading
+
+    /// Evening tiles look at tomorrow, morning tiles at today.
+    func refresh(part: PartOfDay) async {
+        lastPart = part
+        guard !demo else { return }
+        refreshPermissions()
+        let now = Date(), cal = Calendar.current
+        let dayStart = cal.startOfDay(for: part == .evening ? (cal.date(byAdding: .day, value: 1, to: now) ?? now) : now)
+        let word = part == .evening ? "tomorrow" : "today"
+
+        if calendarAllowed {
+            let end = cal.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart
+            let found = events.events(matching: events.predicateForEvents(withStart: dayStart, end: end, calendars: nil))
+            let list = found.map { DayEvent(title: $0.title ?? "Event", start: $0.startDate, end: $0.endDate, allDay: $0.isAllDay) }
+            readings["calendar"] = TileMaker.calendar(events: list, dayStart: dayStart, dayWord: word, now: now)
+        }
+        if healthAsked, HKHealthStore.isHealthDataAvailable() {
+            readings["sleep"] = TileMaker.sleep(minutes: await sleepMinutes(now: now), now: now)
+        }
+        if weatherAllowed {
+            if place == nil { location.requestLocation() }
+            if let p = place, let w = await weather(at: p, tomorrow: part == .evening, word: word, now: now) { readings["weather"] = w }
+        }
+        updated = now
+    }
+
+    /// Minutes asleep in the night that ended this morning (yesterday 15:00 → today 15:00), sources laid over each other once.
+    private func sleepMinutes(now: Date) async -> Int? {
+        let cal = Calendar.current
+        guard let end = cal.date(bySettingHour: 15, minute: 0, second: 0, of: now) else { return nil }
+        let to = end > now ? end : (cal.date(byAdding: .day, value: 1, to: end) ?? end)
+        guard let from = cal.date(byAdding: .day, value: -1, to: to) else { return nil }
+        let asleep = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
+        let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: HKQuery.predicateForSamples(withStart: from, end: to))],
+                                            sortDescriptors: [SortDescriptor(\.startDate)])
+        guard let samples = try? await query.result(for: health) else { return nil }
+        var total: TimeInterval = 0, coveredUntil = Date.distantPast
+        for s in samples where asleep.contains(s.value) {
+            let a = max(s.startDate, coveredUntil)
+            if s.endDate > a { total += s.endDate.timeIntervalSince(a); coveredUntil = s.endDate }
+        }
+        return total > 0 ? Int(total / 60) : nil
+    }
+
+    // MARK: Weather (Open-Meteo, no account; only a rough place, rounded to about 10 km, is sent)
+
+    private var place: CLLocationCoordinate2D? {
+        get {
+            let d = UserDefaults.standard
+            guard d.object(forKey: "tiles.lat") != nil else { return nil }
+            return CLLocationCoordinate2D(latitude: d.double(forKey: "tiles.lat"), longitude: d.double(forKey: "tiles.lon"))
+        }
+        set {
+            guard let v = newValue else { return }
+            UserDefaults.standard.set((v.latitude * 10).rounded() / 10, forKey: "tiles.lat")
+            UserDefaults.standard.set((v.longitude * 10).rounded() / 10, forKey: "tiles.lon")
+        }
+    }
+    private struct Forecast: Decodable {
+        struct Daily: Decodable { var temperature_2m_max: [Double]; var temperature_2m_min: [Double] }
+        struct Hourly: Decodable { var precipitation: [Double]; var snowfall: [Double] }
+        var daily: Daily; var hourly: Hourly
+    }
+    private func weather(at p: CLLocationCoordinate2D, tomorrow: Bool, word: String, now: Date) async -> TileReading? {
+        let address = "https://api.open-meteo.com/v1/forecast?latitude=\(p.latitude)&longitude=\(p.longitude)&hourly=precipitation,snowfall&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2"
+        guard let url = URL(string: address), let (bytes, _) = try? await URLSession.shared.data(from: url),
+              let f = try? JSONDecoder().decode(Forecast.self, from: bytes) else { return nil }
+        let i = tomorrow ? 1 : 0
+        guard f.daily.temperature_2m_max.count > i, f.daily.temperature_2m_min.count > i, f.hourly.precipitation.count >= (i + 1) * 24 else { return nil }
+        let hours = (0..<24).filter { f.hourly.precipitation[i * 24 + $0] >= 0.2 }
+        let snow = f.hourly.snowfall.count >= (i + 1) * 24 && hours.contains { f.hourly.snowfall[i * 24 + $0] > 0 }
+        return TileMaker.weather(low: f.daily.temperature_2m_min[i], high: f.daily.temperature_2m_max[i], wetHours: hours, snow: snow, dayWord: word, now: now)
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in
+            self.refreshPermissions()
+            if self.weatherAllowed { self.location.requestLocation() }
+        }
+    }
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let c = locations.last?.coordinate else { return }
+        let lat = c.latitude, lon = c.longitude
+        Task { @MainActor in
+            self.place = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+            await self.refresh(part: self.lastPart)
+        }
+    }
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+}
+
+// MARK: - Drawing a tile
+
+/// The small picture of a tile, in one colour on a faint track of the same colour.
+struct TileGraphicView: View {
+    var graphic: TileGraphic
+    var colour: Color
+    var track: Color
+    var body: some View {
+        switch graphic {
+        case .none: EmptyView()
+        case .bar(let p):
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(track)
+                    Capsule().fill(colour).frame(width: max(8, g.size.width * min(1, max(0, p))))
+                }
+            }.frame(height: 9)
+        case .dots(let total, let filled):
+            HStack(spacing: 4) {
+                ForEach(0..<max(0, min(total, 10)), id: \.self) { i in Circle().fill(i < filled ? colour : track).frame(width: 9, height: 9) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        case .spark(let values):
+            GeometryReader { g in
+                let lo = values.min() ?? 0, hi = values.max() ?? 1, span = max(0.0001, hi - lo)
+                Path { p in
+                    for (i, v) in values.enumerated() {
+                        let x = values.count > 1 ? g.size.width * CGFloat(i) / CGFloat(values.count - 1) : 0
+                        let y = g.size.height * (1 - CGFloat((v - lo) / span)) * 0.86 + g.size.height * 0.07
+                        if i == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) }
+                    }
+                }.stroke(colour, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+            }.frame(height: 22)
+        case .strip(let blocks):
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 4).fill(track)
+                    ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in
+                        RoundedRectangle(cornerRadius: 3).fill(colour)
+                            .frame(width: max(4, g.size.width * (b.upperBound - b.lowerBound)))
+                            .offset(x: g.size.width * b.lowerBound)
+                    }
+                }
+            }.frame(height: 11)
+        }
+    }
+}
+
+/// A tile on the Board: full colour, name on top, big figure, one line, the small picture at the bottom.
+/// Without figures it shows the app's symbol large and the word "Open".
+struct BoardTile: View {
+    var entry: TileEntry
+    var reading: TileReading
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Image(systemName: entry.symbol).font(.caption.weight(.bold))
+                Text(entry.name).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            if reading.hasFigures {
+                Text(reading.figure).font(.title3.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(reading.line).font(.caption2).lineLimit(2).opacity(0.95)
+                Spacer(minLength: 2)
+                TileGraphicView(graphic: reading.graphic, colour: .white, track: .white.opacity(0.32))
+            } else {
+                Spacer(minLength: 0)
+                Image(systemName: entry.symbol).font(.system(size: 34, weight: .semibold)).frame(maxWidth: .infinity)
+                Spacer(minLength: 0)
+                Text("Open").font(.caption.weight(.bold)).frame(maxWidth: .infinity)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(8)
+        .frame(maxWidth: .infinity, minHeight: 112, maxHeight: 112, alignment: .topLeading)
+        .background(entry.colour, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(reading.hasFigures ? "\(entry.name): \(reading.figure), \(reading.line)" : "\(entry.name): no figures yet, opens the app")
+    }
+}
+
+/// The tile inside a step card (white on the card's colour).
+struct StepTilePanel: View {
+    var reading: TileReading
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(reading.figure).font(.title2.weight(.heavy))
+            Text(reading.line).font(.subheadline)
+            TileGraphicView(graphic: reading.graphic, colour: .white, track: .white.opacity(0.32))
+        }
+        .foregroundStyle(.white)
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}

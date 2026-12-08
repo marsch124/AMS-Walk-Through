@@ -1,0 +1,214 @@
+import Foundation
+
+// The rules: which slot is "now", how a walk-through runs, how the month view reads the days, and which
+// reminders are planned. Pure — no screens, no clock of its own (every moment is handed in), so all of it is tested.
+
+// MARK: - Which slot is now
+
+public enum WeekClock {
+    /// From 15:00 the evening walk-through is the one on offer.
+    public static let eveningFrom = 15 * 60
+    /// Until 03:00 the night still belongs to the evening before.
+    public static let nightUntil = 3 * 60
+
+    /// Monday = 1 … Sunday = 7.
+    public static func weekday(_ date: Date, calendar: Calendar = .current) -> Int { (calendar.component(.weekday, from: date) + 5) % 7 + 1 }
+
+    /// The slot on offer at a moment, and the day it belongs to. 01:30 on Wednesday = Tuesday evening.
+    public static func now(_ date: Date, calendar: Calendar = .current) -> (day: String, slot: Slot) {
+        let c = calendar.dateComponents([.hour, .minute], from: date)
+        let minutes = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        if minutes < nightUntil {
+            let before = calendar.date(byAdding: .day, value: -1, to: date) ?? date
+            return (Day.text(before, calendar: calendar), Slot(weekday(before, calendar: calendar), .evening))
+        }
+        let part: PartOfDay = minutes >= eveningFrom ? .evening : .morning
+        return (Day.text(date, calendar: calendar), Slot(weekday(date, calendar: calendar), part))
+    }
+
+    /// The slot after this one, with its day: Tuesday evening → Wednesday morning.
+    public static func next(day: String, slot: Slot, calendar: Calendar = .current) -> (day: String, slot: Slot) {
+        if slot.part == .morning { return (day, Slot(slot.weekday, .evening)) }
+        let nextDay = Day.adding(day, days: 1, calendar: calendar) ?? day
+        return (nextDay, Slot(slot.weekday % 7 + 1, .morning))
+    }
+}
+
+// MARK: - A walk-through while it runs
+
+/// One walk-through in progress. The record inside is what is stored; every change stamps it.
+public struct Run: Equatable {
+    public var record: RunRecord
+    public init(record: RunRecord) { self.record = record }
+
+    /// A new walk-through of a list. Short = only the must steps.
+    public static func start(list: WalkList, in data: WalkData, day: String, part: PartOfDay, short: Bool = false, now: Date = .stamp) -> Run {
+        let steps = data.steps(of: list).filter { !short || $0.must }
+        let results = steps.map { StepResult(stepID: $0.id, title: $0.title, app: $0.app) }
+        return Run(record: RunRecord(day: day, part: part, listID: list.id, listName: list.name, results: results, short: short, now: now))
+    }
+
+    /// The step that is up: the first one still open.
+    public var current: StepResult? { record.results.first { $0.state == .open } }
+    /// The step after the current one that is still open.
+    public var next: StepResult? { record.results.filter { $0.state == .open }.dropFirst().first }
+    public var isFinished: Bool { !record.results.contains { $0.state == .open } }
+    public var total: Int { record.results.count }
+    /// 1-based place of the current step ("step 2 of 6"); the total when finished.
+    public var place: Int { (record.results.firstIndex { $0.state == .open } ?? max(0, total - 1)) + 1 }
+
+    private mutating func set(_ id: String, _ state: StepState, _ now: Date) {
+        guard let i = record.results.firstIndex(where: { $0.stepID == id }), record.results[i].state != state else { return }
+        record.results[i].state = state
+        record.meta.touch(now)
+        // The end is set the moment nothing is open, and taken away again when a tick is taken back.
+        record.endedAt = isFinished ? (record.endedAt ?? now) : nil
+    }
+    /// He came back from the app, or pressed Done.
+    public mutating func tick(_ id: String, now: Date = .stamp) { set(id, .done, now) }
+    /// The tile said nothing was open there.
+    public mutating func selfTick(_ id: String, now: Date = .stamp) { set(id, .selfDone, now) }
+    public mutating func skip(_ id: String, now: Date = .stamp) { set(id, .skipped, now) }
+    /// "Not done" takes a tick (or a skip) back; the step is up again.
+    public mutating func notDone(_ id: String, now: Date = .stamp) { set(id, .open, now) }
+
+    /// Ticks the current step by itself while its tile says nothing is open, then looks at the next one.
+    /// Returns the ids ticked. `nothingOpen` gets a step id.
+    @discardableResult
+    public mutating func selfTickWhileNothingOpen(_ nothingOpen: (String) -> Bool, now: Date = .stamp) -> [String] {
+        var ticked: [String] = []
+        while let c = current, nothingOpen(c.stepID) { selfTick(c.stepID, now: now); ticked.append(c.stepID) }
+        return ticked
+    }
+}
+
+/// When coming back counts. The iPhone cannot say what happened in the other app, so the rule is about time only.
+public enum ReturnRule {
+    /// Coming back sooner than this is not a visit (the other app did not open, or a system question was closed).
+    public static let shortest: TimeInterval = 3
+    public static func ticks(openedAt: Date, returnedAt: Date) -> Bool { returnedAt.timeIntervalSince(openedAt) >= shortest }
+}
+
+// MARK: - The month view
+
+/// One mark per morning and evening. No counter anywhere: a missed slot is just one grey mark.
+public enum DayMark: String, Equatable {
+    /// Nothing was planned, or the day has not come yet.
+    case none
+    /// Every step ticked.
+    case full
+    /// Some steps ticked.
+    case part
+    /// Planned (or started) and nothing ticked.
+    case skipped
+}
+
+public struct MonthDay: Equatable, Identifiable {
+    public var day: String
+    public var number: Int
+    /// Monday = 1.
+    public var weekday: Int
+    public var morning: DayMark
+    public var evening: DayMark
+    public var isToday: Bool
+    public var id: String { day }
+}
+
+public struct SkippedStep: Equatable, Identifiable {
+    public var title: String
+    public var app: String
+    public var times: Int
+    public var id: String { title + "|" + app }
+}
+
+public enum History {
+    public static func mark(_ run: RunRecord?) -> DayMark {
+        guard let run, !run.results.isEmpty else { return .none }
+        if run.ticked == run.results.count { return .full }
+        return run.ticked > 0 ? .part : .skipped
+    }
+
+    /// The days of the month that holds `date`. A past slot that has a list in the week grid but no walk-through
+    /// counts as skipped — but only from the day of the very first walk-through on, so the time before the app is blank.
+    public static func month(_ data: WalkData, containing date: Date, today: Date, calendar: Calendar = .current) -> [MonthDay] {
+        guard let span = calendar.dateInterval(of: .month, for: date), let count = calendar.range(of: .day, in: .month, for: date)?.count else { return [] }
+        let now = WeekClock.now(today, calendar: calendar)
+        let todayText = Day.text(today, calendar: calendar)
+        let firstEver = data.runs.filter { !$0.isRemoved }.map(\.day).min()
+        return (0..<count).compactMap { i in
+            guard let d = calendar.date(byAdding: .day, value: i, to: span.start) else { return nil }
+            let text = Day.text(d, calendar: calendar), wd = WeekClock.weekday(d, calendar: calendar)
+            func mark(_ part: PartOfDay) -> DayMark {
+                if let run = data.run(day: text, part: part) {
+                    // A walk-through still going on today shows what is ticked so far, never "skipped".
+                    let m = History.mark(run)
+                    if m == .skipped, !run.isFinished, text == now.day, part == now.slot.part { return .none }
+                    return m
+                }
+                guard let first = firstEver, text >= first else { return .none }
+                let isPast = text < now.day || (text == now.day && part == .morning && now.slot.part == .evening)
+                return isPast && data.list(data.week.listID(Slot(wd, part))) != nil ? .skipped : .none
+            }
+            return MonthDay(day: text, number: i + 1, weekday: wd, morning: mark(.morning), evening: mark(.evening), isToday: text == todayText)
+        }
+    }
+
+    /// The steps skipped most in the last `days` days, most first. A step left open in a finished day counts too.
+    public static func mostSkipped(_ data: WalkData, days: Int = 30, today: Date, calendar: Calendar = .current, limit: Int = 5) -> [SkippedStep] {
+        let todayText = Day.text(today, calendar: calendar)
+        guard let from = Day.adding(todayText, days: -days, calendar: calendar) else { return [] }
+        var count: [String: SkippedStep] = [:]
+        for run in data.runs where !run.isRemoved && run.day >= from && run.day <= todayText {
+            for r in run.results where r.state == .skipped || (r.state == .open && run.day < todayText) {
+                let key = r.title + "|" + r.app
+                count[key, default: SkippedStep(title: r.title, app: r.app, times: 0)].times += 1
+            }
+        }
+        return count.values.sorted { $0.times != $1.times ? $0.times > $1.times : $0.title < $1.title }.prefix(limit).map { $0 }
+    }
+}
+
+// MARK: - Reminders
+
+public struct PlannedReminder: Equatable, Identifiable {
+    /// "walk.2026-12-08-e" — one per day and part, so planning again replaces, never doubles.
+    public var id: String
+    public var date: Date
+    public var title: String
+    public var body: String
+    public var day: String
+    public var slotKey: String
+}
+
+public enum Reminders {
+    /// The reminders for the coming days: one per slot that has a list and is not quiet, at the slot's time.
+    /// A slot whose walk-through has already been started today gets none.
+    public static func plan(_ data: WalkData, from now: Date, days: Int = 7, calendar: Calendar = .current) -> [PlannedReminder] {
+        var out: [PlannedReminder] = []
+        let start = calendar.startOfDay(for: now)
+        for offset in 0..<days {
+            guard let dayStart = calendar.date(byAdding: .day, value: offset, to: start) else { continue }
+            let text = Day.text(dayStart, calendar: calendar), wd = WeekClock.weekday(dayStart, calendar: calendar)
+            for part in PartOfDay.allCases {
+                let slot = Slot(wd, part)
+                guard data.week.reminds(slot), let list = data.list(data.week.listID(slot)) else { continue }
+                let minutes = data.week.time(slot)
+                guard let when = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: dayStart), when > now else { continue }
+                if data.run(day: text, part: part) != nil { continue }
+                let n = data.steps(of: list).count
+                guard n > 0 else { continue }
+                out.append(PlannedReminder(id: "walk." + RunRecord.id(day: text, part: part), date: when,
+                                           title: "\(part.word) walk-through",
+                                           body: "\(list.name) \u{00B7} \(Words.steps(n)) \u{00B7} about \(data.minutes(of: list)) min",
+                                           day: text, slotKey: slot.key))
+            }
+        }
+        return out.sorted { $0.date < $1.date }
+    }
+}
+
+public enum Words {
+    public static func steps(_ n: Int) -> String { n == 1 ? "1 step" : "\(n) steps" }
+    /// 1230 → "20:30"
+    public static func clock(_ minutes: Int) -> String { String(format: "%02d:%02d", (minutes / 60) % 24, minutes % 60) }
+}

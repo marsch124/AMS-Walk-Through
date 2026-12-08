@@ -1,0 +1,100 @@
+# XcodeGen spec — run `xcodegen generate`, then open AMSWalkThrough.xcodeproj (the .xcodeproj is not in git).
+# ONE app for iPhone and iPad. The rules live in Core/ (WalkCore, tested with `swift test --package-path Core`),
+# the screens in App/. 🚨 Nothing real ever goes in this repository: invented values only.
+name: AMSWalkThrough
+options:
+  bundleIdPrefix: com.schabbauer
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: D24ENP83QQ
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    # The version lives here only; the Info.plist reads it from these two.
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  WalkCore:
+    path: Core
+targets:
+  AMSWalkThrough:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/Sources
+      - path: App/Resources
+    dependencies:
+      - package: WalkCore
+    entitlements:
+      path: App/Config/App.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.schabbauer.AMSWalkThrough]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.schabbauer.AMSWalkThrough]
+        com.apple.developer.icloud-services: [CloudDocuments]
+        # Last night's sleep for the Sleep tile, read only.
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    settings:
+      base:
+        PRODUCT_NAME: "AMS Walk Through"
+        PRODUCT_MODULE_NAME: AMSWalkThrough
+        EXECUTABLE_NAME: AMSWalkThrough
+        # The owner's app identity in App Store Connect — never change it.
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSWalkThrough
+        # iPhone AND iPad. iPad means all four orientations (upload error 90474).
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_FILE: App/Config/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: App/Config/Info.plist
+      properties:
+        CFBundleDisplayName: Walk Through
+        CFBundleName: AMS Walk Through
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleIconName: AppIcon
+        ITSAppUsesNonExemptEncryption: false
+        NSCalendarsFullAccessUsageDescription: Walk Through reads your calendar to show today's and tomorrow's events on the Calendar tile. Nothing is changed.
+        NSHealthShareUsageDescription: Walk Through reads last night's sleep from Apple Health to show it on the Sleep tile. Nothing is written back.
+        NSHealthUpdateUsageDescription: Walk Through writes nothing to Apple Health.
+        NSLocationWhenInUseUsageDescription: Walk Through uses your rough place to show the weather for where you are.
+        NSUbiquitousContainers:
+          iCloud.com.schabbauer.AMSWalkThrough:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: AMS Walk Through
+            NSUbiquitousContainerSupportedFolderLevels: Any
+        # Other apps can come back here when they are done: amswalk://done
+        CFBundleURLTypes:
+          - CFBundleURLName: com.schabbauer.AMSWalkThrough
+            CFBundleURLSchemes: [amswalk]
+            CFBundleTypeRole: Viewer
+        UIApplicationSupportsIndirectInputEvents: true
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  AMSWalkThroughUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: AMSWalkThrough
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSWalkThroughUITests
+        TEST_TARGET_NAME: AMSWalkThrough
+schemes:
+  AMSWalkThrough:
+    build:
+      targets:
+        AMSWalkThrough: all
+    test:
+      targets:
+        - AMSWalkThroughUITests

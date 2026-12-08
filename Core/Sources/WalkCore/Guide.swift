@@ -1,0 +1,136 @@
+import Foundation
+
+// "How it works" as data, so a test can check it (one short sentence per line, 2–5 lines a part).
+// The screens only draw it. The truth is the code: a line describes only what is on a screen in this version.
+
+public enum Guide {
+    public static let appVersion = "0.1"
+
+    /// A numbered circle on a picture, given as fractions (0…1) of the picture's width and height.
+    public struct Circle: Sendable, Equatable {
+        public let number: Int
+        public let x: Double
+        public let y: Double
+        public init(_ number: Int, x: Double, y: Double) { self.number = number; self.x = x; self.y = y }
+    }
+
+    /// One line: one short sentence. A number 1…9 matches a numbered circle on the picture.
+    public struct Line: Sendable, Equatable {
+        public let number: Int?
+        public let text: String
+        public init(_ text: String, number: Int? = nil) { self.number = number; self.text = text }
+    }
+
+    /// One mark or colour with its meaning in a few plain words.
+    public struct Sign: Sendable, Equatable, Identifiable {
+        public let id: String
+        public let symbol: String
+        public let hex: String
+        public let name: String
+        public let meaning: String
+        public init(id: String, symbol: String, hex: String, name: String, meaning: String) {
+            self.id = id; self.symbol = symbol; self.hex = hex; self.name = name; self.meaning = meaning
+        }
+    }
+
+    public struct Part: Sendable, Equatable, Identifiable {
+        public let id: String
+        public let title: String
+        /// An SF Symbol.
+        public let symbol: String
+        public let hex: String
+        /// Asset name without the `-day` / `-night` ending; nil = no picture.
+        public let picture: String?
+        public let lines: [Line]
+        public let circles: [Circle]
+        public let signs: [Sign]
+    }
+
+    private static func part(_ id: String, _ title: String, _ symbol: String, _ hex: String, picture: String? = nil,
+                             circles: [Circle] = [], signs: [Sign] = [], _ lines: [Line]) -> Part {
+        Part(id: id, title: title, symbol: symbol, hex: hex, picture: picture, lines: lines, circles: circles, signs: signs)
+    }
+
+    public static let signs: [Sign] = [
+        Sign(id: "done", symbol: "checkmark.circle.fill", hex: "2E9E5B", name: "Green tick in a circle", meaning: "This step is done."),
+        Sign(id: "byitself", symbol: "checkmark.circle", hex: "2E9E5B", name: "\"Ticked by itself\"", meaning: "Under a tick: nothing was open in that app."),
+        Sign(id: "skipped", symbol: "forward.fill", hex: "8A8794", name: "Grey forward arrow", meaning: "This step was skipped."),
+        Sign(id: "colour", symbol: "paintpalette.fill", hex: "D9821F", name: "One colour for each app", meaning: "An app has the same colour on every screen."),
+        Sign(id: "must", symbol: "star.fill", hex: "E0A21A", name: "Star", meaning: "A must step. The Short version keeps it."),
+        Sign(id: "morning", symbol: "sunrise.fill", hex: "E8A33D", name: "Sunrise", meaning: "The morning place of a day."),
+        Sign(id: "evening", symbol: "moon.fill", hex: "4F5BD5", name: "Moon", meaning: "The evening place of a day."),
+        Sign(id: "full", symbol: "circle.fill", hex: "2E9E5B", name: "Full circle", meaning: "Month view: every step was ticked."),
+        Sign(id: "some", symbol: "circle.lefthalf.filled", hex: "E0A21A", name: "Half circle", meaning: "Month view: some steps were ticked."),
+        Sign(id: "none", symbol: "circle", hex: "8A8794", name: "Grey ring", meaning: "Month view: the walk-through was skipped."),
+        Sign(id: "blank", symbol: "circle.dashed", hex: "B5B2BE", name: "No mark", meaning: "Month view: nothing was planned."),
+    ]
+
+    public static let parts: [Part] = [
+        part("run", "A walk-through", "figure.walk", "6A4FC4", picture: "guide-run", [
+            Line("One press on Start begins the walk-through."),
+            Line("Each step opens another app on the right page."),
+            Line("Coming back to this app ticks the step by itself."),
+            Line("\"Not done\" takes the tick back."),
+            Line("\"Skip\" skips the step and goes on."),
+        ]),
+        part("today", "Today", "sun.max.fill", "6A4FC4", picture: "guide-today", [
+            Line("Today shows the morning and the evening of this day."),
+            Line("Each place shows its list and how many steps are ticked."),
+            Line("The big button starts the next walk-through."),
+            Line("\"Short version\" runs only the must steps."),
+        ]),
+        part("board", "The Board", "square.grid.3x3.fill", "D9821F", picture: "guide-board", [
+            Line("The Board shows the tiles you chose, three across."),
+            Line("Drag a tile to move it."),
+            Line("Tap a tile to open its app."),
+            Line("A tile that has no figure shows the name and \"Open\"."),
+        ]),
+        part("week", "The week grid", "calendar", "4F5BD5", picture: "guide-week", [
+            Line("The grid has 14 places: a morning and an evening for each day."),
+            Line("Each place gets one list, or none."),
+            Line("Each place has its own reminder time."),
+            Line("On iPad the grid, the list and the steps stand side by side."),
+        ]),
+        part("list", "A list", "list.bullet.rectangle.fill", "2F6FB7", picture: "guide-list", [
+            Line("A list is a named walk-through, such as \"Workday evening\"."),
+            Line("It is made of steps, in the order you set."),
+            Line("Drag a step to move it."),
+            Line("One list can serve many places."),
+        ]),
+        part("step", "A step", "arrow.up.forward.app.fill", "E8604C", picture: "guide-step", [
+            Line("A step is an app, the page to open and one line to do there."),
+            Line("It is a must step or an optional one."),
+            Line("It says about how many minutes it takes."),
+            Line("Its card shows the tile of its app."),
+            Line("When the tile says nothing is open, the step ticks itself."),
+        ]),
+        part("reminders", "Reminders", "bell.fill", "C0392B", [
+            Line("Each place sends one notification at its time."),
+            Line("A place with no list sends none."),
+            Line("The reminder time is set on the week grid."),
+        ]),
+        part("history", "History", "chart.bar.xaxis", "B8336A", picture: "guide-history", [
+            Line("History shows a month, one small mark for each morning and evening."),
+            Line("A mark says full, part, skipped or blank."),
+            Line("Below the month you see the steps skipped most."),
+            Line("There is no counter that falls to zero."),
+        ]),
+        part("figures", "Where the figures come from", "gauge.with.dots.needle.67percent", "2F8F6B", [
+            Line("In version 0.1 only Calendar, Weather and Sleep show figures."),
+            Line("Those figures come from this iPhone itself."),
+            Line("The tiles of other apps show the name and \"Open\"."),
+            Line("PackTrack and CountDown are web apps: they open, but their figures cannot be read."),
+        ]),
+        part("signs", "Signs in this app", "signpost.right.fill", "7A5AA6", signs: signs, [
+            Line("Every mark and colour that means something is listed here."),
+            Line("A mark means one thing in the whole app."),
+        ]),
+        part("words", "Words in this app", "text.book.closed.fill", "4F5BD5", [
+            Line("Step: an app, a page to open and one line to do there."),
+            Line("List: a named walk-through made of steps in order."),
+            Line("Place: one morning or one evening of the week; it has a list and a reminder time."),
+            Line("Tile: a small card with a figure and a tiny picture."),
+            Line("Must step: a step the Short version keeps. Short version: a run of only the must steps."),
+        ]),
+    ]
+}

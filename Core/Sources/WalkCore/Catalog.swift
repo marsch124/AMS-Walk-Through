@@ -1,0 +1,224 @@
+import Foundation
+
+// The apps a step can open and the tiles a step or the Board can show. One table each, so every app has ONE
+// colour and ONE symbol in the whole app (sign rule: a colour means one thing).
+// Symbols are Apple's SF Symbols (the rule for apps started after 29 Nov 2026). No teal anywhere.
+
+public struct AppLink: Equatable, Identifiable {
+    public var name: String
+    public var url: String
+    public var id: String { url }
+    public init(_ name: String, _ url: String) { self.name = name; self.url = url }
+}
+
+public struct AppEntry: Equatable, Identifiable {
+    public var key: String
+    public var name: String
+    public var symbol: String
+    /// Hex without #, the app's colour by day; the night colour is made from it on screen.
+    public var hex: String
+    /// The pages that can be opened; the first is the usual one.
+    public var links: [AppLink]
+    /// The tile that belongs to this app by default ("" = none).
+    public var tile: String
+    public var id: String { key }
+}
+
+public enum AppCatalog {
+    public static let all: [AppEntry] = [
+        AppEntry(key: "paragon", name: "PARAGON", symbol: "list.bullet.rectangle.fill", hex: "E8604C",
+                 links: [AppLink("Today list", "amspara:///list/today"), AppLink("Inbox", "amspara:///list/inbox"), AppLink("Capture a thought", "amspara://capture")], tile: "tasks"),
+        AppEntry(key: "tracking", name: "Tracking", symbol: "checkmark.circle.fill", hex: "7A5AF8",
+                 links: [AppLink("Today", "amstracking://today"), AppLink("Yesterday", "amstracking://yesterday")], tile: "habits"),
+        AppEntry(key: "morning", name: "Magic Morning", symbol: "sunrise.fill", hex: "E58A2E",
+                 links: [AppLink("Open", "amsmorning://open")], tile: "sleep"),
+        AppEntry(key: "steward", name: "Financial Steward", symbol: "banknote.fill", hex: "2E9E5B",
+                 links: [AppLink("Open", "amsfinancialsteward://"), AppLink("To decide", "amsfinancialsteward://open/to-decide"), AppLink("Cash", "amsfinancialsteward://cash")], tile: "budget"),
+        AppEntry(key: "calendar", name: "Calendar", symbol: "calendar", hex: "E0453A",
+                 links: [AppLink("Apple Calendar", "calshow://"), AppLink("Fantastical", "x-fantastical://")], tile: "calendar"),
+        AppEntry(key: "triathlon", name: "Triathlon Training", symbol: "figure.run", hex: "F0792A",
+                 links: [AppLink("Today", "amsworkoutsync://today"), AppLink("Plan", "amsworkoutsync://plan"), AppLink("Body", "amsworkoutsync://body")], tile: "training"),
+        AppEntry(key: "weather", name: "Weather", symbol: "cloud.sun.fill", hex: "4A9BE8",
+                 links: [AppLink("Apple Weather", "weather://")], tile: "weather"),
+        AppEntry(key: "health", name: "Health Mgt", symbol: "heart.text.square.fill", hex: "D9506E",
+                 links: [AppLink("Open", "amshealth://")], tile: "health"),
+        AppEntry(key: "subscriptions", name: "Subscriptions", symbol: "arrow.triangle.2.circlepath", hex: "8E4FD0",
+                 links: [AppLink("Inbox", "amssubscriptions://inbox")], tile: "subscriptions"),
+        AppEntry(key: "reading", name: "Reading", symbol: "book.fill", hex: "7A8F2A",
+                 links: [AppLink("Open", "amsreading://")], tile: "reading"),
+        AppEntry(key: "ferment", name: "Ferment Log", symbol: "waterbottle.fill", hex: "C9A227",
+                 links: [], tile: "ferment"),
+        AppEntry(key: "seedboard", name: "Seedboard", symbol: "leaf.fill", hex: "5FA83A",
+                 links: [AppLink("Open", "seedboard://")], tile: "seedboard"),
+        AppEntry(key: "packtrack", name: "PackTrack", symbol: "shippingbox.fill", hex: "A0673A",
+                 links: [AppLink("Open", "https://marsch124.github.io/AMS-PackTrack/")], tile: "packtrack"),
+        AppEntry(key: "countdown", name: "CountDown", symbol: "hourglass", hex: "C2378A",
+                 links: [AppLink("Open", "https://marsch124.github.io/AMS-CountDown/")], tile: "countdown"),
+        AppEntry(key: "big12s", name: "Big 12S", symbol: "book.closed.fill", hex: "3B3FA8",
+                 links: [AppLink("Today", "big12s://today")], tile: ""),
+        AppEntry(key: "workout", name: "Workout Companion", symbol: "dumbbell.fill", hex: "B5451B",
+                 links: [AppLink("Open", "amsworkouts://")], tile: ""),
+        AppEntry(key: "shopping", name: "Shopping Companion", symbol: "cart.fill", hex: "D4691E",
+                 links: [AppLink("Open", "amsshopping://")], tile: ""),
+        AppEntry(key: "packing", name: "Packing", symbol: "suitcase.fill", hex: "5466C9",
+                 links: [AppLink("Open", "amspacking://")], tile: ""),
+        AppEntry(key: "watchlater", name: "WatchLater", symbol: "play.rectangle.fill", hex: "C0392B",
+                 links: [AppLink("Open", "amswatchlater://")], tile: ""),
+        AppEntry(key: "apnea", name: "Apnea", symbol: "lungs.fill", hex: "2F6FB7",
+                 links: [AppLink("Today", "amsapnea://today")], tile: ""),
+        AppEntry(key: "divelog", name: "Dive Log", symbol: "water.waves", hex: "1F4E9E",
+                 links: [AppLink("Open", "amsdivelog://")], tile: ""),
+        AppEntry(key: "applehealth", name: "Apple Health", symbol: "heart.fill", hex: "E0356B",
+                 links: [AppLink("Open", "x-apple-health://")], tile: ""),
+    ]
+    public static func entry(_ key: String) -> AppEntry? { all.first { $0.key == key } }
+    /// A step without an app, or with an app of his own.
+    public static let plainSymbol = "checkmark.seal.fill"
+    public static let plainHex = "6B5B95"
+}
+
+public extension Step {
+    /// The symbol and colour the step shows everywhere: the app's own, or the step's own for a free step.
+    var shownSymbol: String { symbol.isEmpty ? (AppCatalog.entry(app)?.symbol ?? AppCatalog.plainSymbol) : symbol }
+    var shownHex: String { colour.isEmpty ? (AppCatalog.entry(app)?.hex ?? AppCatalog.plainHex) : colour }
+    var appName: String { AppCatalog.entry(app)?.name ?? "" }
+    /// "Open PARAGON" — the words on the main button. A step with nothing to open says "Done".
+    var openWords: String {
+        if link.isEmpty { return "Done" }
+        let n = appName.isEmpty ? title : appName
+        return n.isEmpty ? "Open" : "Open \(n)"
+    }
+}
+
+// MARK: - Tiles
+
+/// Where a tile's figures come from. Shown in How it works so nobody wonders why a tile only says "Open".
+public enum TileSource: String, Equatable {
+    /// From the iPhone itself (calendar, weather, Apple Health): figures from the first version on.
+    case phone
+    /// From another AMS app: figures arrive when that app starts sharing them.
+    case app
+    /// A web app: it can be opened, but its figures live inside the web page and cannot be read.
+    case web
+}
+
+public struct TileEntry: Equatable, Identifiable {
+    public var key: String
+    public var name: String
+    /// The app the tile opens (`AppCatalog`).
+    public var app: String
+    public var symbol: String
+    public var hex: String
+    public var source: TileSource
+    public var id: String { key }
+}
+
+public enum TileCatalog {
+    public static let all: [TileEntry] = [
+        TileEntry(key: "wealth", name: "Wealth", app: "steward", symbol: "chart.line.uptrend.xyaxis", hex: "2E9E5B", source: .app),
+        TileEntry(key: "budget", name: "Budget", app: "steward", symbol: "chart.pie.fill", hex: "3F7FE0", source: .app),
+        TileEntry(key: "calendar", name: "Calendar", app: "calendar", symbol: "calendar", hex: "E0453A", source: .phone),
+        TileEntry(key: "tasks", name: "Tasks", app: "paragon", symbol: "list.bullet.rectangle.fill", hex: "E8604C", source: .app),
+        TileEntry(key: "habits", name: "Habits", app: "tracking", symbol: "checkmark.circle.fill", hex: "7A5AF8", source: .app),
+        TileEntry(key: "sleep", name: "Sleep", app: "morning", symbol: "moon.stars.fill", hex: "4B3F8F", source: .phone),
+        TileEntry(key: "training", name: "Training", app: "triathlon", symbol: "figure.run", hex: "F0792A", source: .app),
+        TileEntry(key: "weather", name: "Weather", app: "weather", symbol: "cloud.sun.fill", hex: "4A9BE8", source: .phone),
+        TileEntry(key: "packtrack", name: "PackTrack", app: "packtrack", symbol: "shippingbox.fill", hex: "A0673A", source: .web),
+        TileEntry(key: "countdown", name: "CountDown", app: "countdown", symbol: "hourglass", hex: "C2378A", source: .web),
+        TileEntry(key: "subscriptions", name: "Subscriptions", app: "subscriptions", symbol: "arrow.triangle.2.circlepath", hex: "8E4FD0", source: .app),
+        TileEntry(key: "health", name: "Health Mgt", app: "health", symbol: "heart.text.square.fill", hex: "D9506E", source: .app),
+        TileEntry(key: "reading", name: "Reading", app: "reading", symbol: "book.fill", hex: "7A8F2A", source: .app),
+        TileEntry(key: "ferment", name: "Ferment Log", app: "ferment", symbol: "waterbottle.fill", hex: "C9A227", source: .app),
+        TileEntry(key: "seedboard", name: "Seedboard", app: "seedboard", symbol: "leaf.fill", hex: "5FA83A", source: .app),
+    ]
+    public static func entry(_ key: String) -> TileEntry? { all.first { $0.key == key } }
+}
+
+/// The small picture on a tile.
+public enum TileGraphic: Equatable {
+    case none
+    /// A bar filled 0…1.
+    case bar(Double)
+    /// A row of dots, the first `filled` of them full.
+    case dots(total: Int, filled: Int)
+    /// A small line of values, oldest first.
+    case spark([Double])
+    /// A day from 06:00 to 22:00 with blocks, each 0…1 of that stretch.
+    case strip([ClosedRange<Double>])
+}
+
+/// What a tile shows right now. `figure` empty = no figures yet: the tile shows its name and "Open" only.
+public struct TileReading: Equatable {
+    public var figure: String
+    public var line: String
+    public var graphic: TileGraphic
+    /// Nothing is open in that app right now — a step with this tile ticks itself.
+    public var nothingOpen: Bool
+    public var updated: Date?
+    public init(figure: String = "", line: String = "", graphic: TileGraphic = .none, nothingOpen: Bool = false, updated: Date? = nil) {
+        self.figure = figure; self.line = line; self.graphic = graphic; self.nothingOpen = nothingOpen; self.updated = updated
+    }
+    public static let empty = TileReading()
+    public var hasFigures: Bool { !figure.isEmpty }
+}
+
+// MARK: - Making a tile from the iPhone's own figures (pure, so it is tested)
+
+public struct DayEvent: Equatable {
+    public var title: String
+    public var start: Date
+    public var end: Date
+    public var allDay: Bool
+    public init(title: String, start: Date, end: Date, allDay: Bool = false) { self.title = title; self.start = start; self.end = end; self.allDay = allDay }
+}
+
+public enum TileMaker {
+    /// The calendar tile for one day: "3 events", "first 09:00 Dentist", blocks between 06:00 and 22:00.
+    /// `dayWord` is "today" or "tomorrow".
+    public static func calendar(events: [DayEvent], dayStart: Date, dayWord: String, calendar: Calendar = .current, now: Date = Date()) -> TileReading {
+        let timed = events.filter { !$0.allDay }.sorted { $0.start < $1.start }
+        let n = events.count
+        guard n > 0 else { return TileReading(figure: "Free", line: "nothing \(dayWord)", graphic: .strip([]), nothingOpen: true, updated: now) }
+        let from = dayStart.addingTimeInterval(6 * 3600), span = 16.0 * 3600
+        let blocks: [ClosedRange<Double>] = timed.compactMap { e in
+            let a = max(0, min(1, e.start.timeIntervalSince(from) / span)), b = max(0, min(1, e.end.timeIntervalSince(from) / span))
+            return b > a ? a...b : nil
+        }
+        var line = "all day"
+        if let first = timed.first {
+            let c = calendar.dateComponents([.hour, .minute], from: first.start)
+            line = String(format: "first %02d:%02d ", c.hour ?? 0, c.minute ?? 0) + first.title
+        } else if let first = events.first { line = "all day: " + first.title }
+        return TileReading(figure: n == 1 ? "1 event" : "\(n) events", line: line, graphic: .strip(blocks), nothingOpen: false, updated: now)
+    }
+
+    /// The sleep tile: "6 h 20" against the goal.
+    public static func sleep(minutes: Int?, goalMinutes: Int = 360, now: Date = Date()) -> TileReading {
+        guard let m = minutes, m > 0 else { return .empty }
+        let goal = max(1, goalMinutes)
+        let goalWords = goal % 60 == 0 ? "\(goal / 60) h" : "\(goal / 60) h \(goal % 60)"
+        return TileReading(figure: "\(m / 60) h \(String(format: "%02d", m % 60))", line: "last night \u{00B7} goal \(goalWords)",
+                           graphic: .bar(min(1, Double(m) / Double(goal))), nothingOpen: false, updated: now)
+    }
+
+    /// The weather tile: "−2° / 3°", "snow 14–17". `wetHours` = the hours of the day (0…23) with rain or snow.
+    public static func weather(low: Double, high: Double, wetHours: [Int], snow: Bool, dayWord: String, now: Date = Date()) -> TileReading {
+        func deg(_ v: Double) -> String { let r = Int(v.rounded()); return (r < 0 ? "\u{2212}\(-r)" : "\(r)") + "\u{00B0}" }
+        let hours = wetHours.sorted()
+        var line = "dry \(dayWord)"
+        if let a = hours.first, let b = hours.last { line = "\(snow ? "snow" : "rain") \(a)\u{2013}\(b + 1)" }
+        let blocks: [ClosedRange<Double>] = runs(of: hours).compactMap { r in
+            let a = max(0, min(1, (Double(r.lowerBound) - 6) / 16)), b = max(0, min(1, (Double(r.upperBound) + 1 - 6) / 16))
+            return b > a ? a...b : nil
+        }
+        return TileReading(figure: "\(deg(low)) / \(deg(high))", line: line, graphic: .strip(blocks), nothingOpen: false, updated: now)
+    }
+    /// Hours that follow each other become one stretch: [14,15,16,20] → 14…16, 20…20.
+    static func runs(of hours: [Int]) -> [ClosedRange<Int>] {
+        var out: [ClosedRange<Int>] = []
+        for h in hours {
+            if let last = out.last, h == last.upperBound + 1 { out[out.count - 1] = last.lowerBound...h } else if out.last?.contains(h) != true { out.append(h...h) }
+        }
+        return out
+    }
+}

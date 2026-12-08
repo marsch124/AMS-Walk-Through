@@ -1,0 +1,302 @@
+import SwiftUI
+import WalkCore
+
+/// Make or change one step. Everything is picked, not typed, except the words.
+/// `onSavedAsNew(oldID, newID)` is given when the editor was opened from a list: "Save as a new step" then
+/// replaces the old step in that list only.
+struct StepEditor: View {
+    let original: Step
+    var onSavedAsNew: ((String, String) -> Void)?
+
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+
+    private let initialKey: String
+    /// "" = no app, "other" = another app, else a key of `AppCatalog`.
+    @State private var appKey: String
+    @State private var otherName: String
+    @State private var otherLink: String
+    @State private var link: String
+    @State private var title: String
+    @State private var line: String
+    @State private var must: Bool
+    @State private var minutes: Int
+    @State private var tile: String
+    @State private var autoTitle: String
+    @State private var askWhere = false
+
+    init(step: Step, onSavedAsNew: ((String, String) -> Void)? = nil) {
+        original = step
+        self.onSavedAsNew = onSavedAsNew
+        let known = AppCatalog.entry(step.app) != nil
+        let key = known ? step.app : (step.link.isEmpty ? "" : "other")
+        initialKey = key
+        _appKey = State(initialValue: key)
+        _otherName = State(initialValue: key == "other" ? step.title : "")
+        _otherLink = State(initialValue: key == "other" ? step.link : "")
+        _link = State(initialValue: known ? step.link : "")
+        _title = State(initialValue: step.title)
+        _line = State(initialValue: step.line)
+        _must = State(initialValue: step.must)
+        _minutes = State(initialValue: min(30, max(1, step.minutes)))
+        _tile = State(initialValue: step.tile)
+        _autoTitle = State(initialValue: AppCatalog.entry(step.app)?.name ?? "")
+    }
+
+    private var entry: AppEntry? { AppCatalog.entry(appKey) }
+    private var exists: Bool { store.data.step(original.id) != nil }
+    private let columns = [GridItem(.adaptive(minimum: 76), spacing: 4)]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: Theme.gap) {
+                    PartHeading(text: "App", colour: Theme.plan)
+                    appGrid
+                    if let entry { pageSection(entry) }
+                    if appKey == "other" { otherSection }
+                    PartHeading(text: "On the card", colour: Theme.plan)
+                    wordsCard
+                    mustCard
+                    minutesCard
+                    PartHeading(text: "Tile on the card", colour: Theme.plan)
+                    tileGrid
+                }
+                .padding(Theme.edge)
+            }
+            .background(Theme.page(scheme).ignoresSafeArea())
+            .navigationTitle(exists ? "Edit step" : "New step")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("step-cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }.fontWeight(.semibold)
+                        .accessibilityIdentifier("step-save")
+                }
+            }
+            .confirmationDialog(
+                "Used in \(store.data.listsUsing(original.id).count) lists", isPresented: $askWhere, titleVisibility: .visible
+            ) {
+                Button("Change it everywhere") { store.save(step: built()); dismiss() }
+                Button("Save as a new step") { saveAsNew() }
+            } message: {
+                Text("Change it in every list, or keep the old step and use a new one here?")
+            }
+        }
+    }
+
+    // MARK: (a) the app
+
+    private var appGrid: some View {
+        LazyVGrid(columns: columns, spacing: 4) {
+            appCell(key: "", id: "none", name: "No app, just a tick", symbol: AppCatalog.plainSymbol, colour: Color(hex: AppCatalog.plainHex))
+            ForEach(AppCatalog.all) { a in
+                appCell(key: a.key, id: a.key, name: a.name, symbol: a.symbol, colour: a.colour)
+            }
+            appCell(key: "other", id: "other", name: "Another app", symbol: "arrow.up.forward.app.fill", colour: Theme.history)
+        }
+        .planCard()
+    }
+
+    private func appCell(key: String, id: String, name: String, symbol: String, colour: Color) -> some View {
+        let on = appKey == key
+        return Button { pick(key) } label: {
+            VStack(spacing: 2) {
+                IconBadge(symbol: symbol, colour: colour)
+                Text(name).font(.caption2).foregroundStyle(.primary)
+                    .multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
+            }
+            .padding(4)
+            .frame(maxWidth: .infinity)
+            .background(on ? Theme.wash(colour, scheme) : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? colour : Color.clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("step-app-\(id)")
+    }
+
+    // MARK: (b) the page
+
+    private func pageSection(_ e: AppEntry) -> some View {
+        VStack(spacing: Theme.gap) {
+            PartHeading(text: "Page to open in \(e.name)", colour: Theme.plan).lineLimit(1)
+            if e.links.isEmpty {
+                Text("\(e.name) has no pages to pick. It just opens.").font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                ForEach(e.links) { l in
+                    Button { link = l.url } label: {
+                        HStack(spacing: 8) {
+                            IconBadge(symbol: "doc.text.fill", colour: e.colour)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(l.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                                Text(l.url).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                            if link == l.url { Image(systemName: "checkmark").font(.headline).foregroundStyle(Theme.ink(Theme.plan, scheme)) }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .planCard(e.colour)
+    }
+
+    private var otherSection: some View {
+        VStack(spacing: Theme.gap) {
+            field(symbol: "app.badge.fill", colour: Theme.history) {
+                TextField("Name of the app", text: $otherName)
+                    .onChange(of: otherName) { retitle(otherName) }
+            }
+            field(symbol: "link", colour: Theme.settings) {
+                TextField("myapp://page", text: $otherLink)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+            }
+            Text("The address the other app answers to. Ask Claude if you do not know it.")
+                .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .planCard(Theme.history)
+    }
+
+    // MARK: (c) to (e)
+
+    private var wordsCard: some View {
+        VStack(spacing: Theme.gap) {
+            field(symbol: "textformat", colour: Theme.today) {
+                TextField("Title", text: $title).accessibilityIdentifier("step-title")
+            }
+            field(symbol: "text.alignleft", colour: Theme.board) {
+                TextField("What to do there", text: $line).accessibilityIdentifier("step-line")
+            }
+        }
+        .planCard()
+    }
+
+    private var mustCard: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 8) {
+                IconBadge(symbol: "star.fill", colour: Theme.plan)
+                Toggle("Must step", isOn: $must).tint(Theme.plan).accessibilityIdentifier("step-must")
+            }
+            Text("Must steps stay in the Short version.").font(.footnote).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .planCard()
+    }
+
+    private var minutesCard: some View {
+        HStack(spacing: 8) {
+            IconBadge(symbol: "clock.fill", colour: Theme.settings)
+            Stepper(value: $minutes, in: 1...30) { Text("About \(minutes) min") }
+                .accessibilityIdentifier("step-minutes")
+        }
+        .planCard()
+    }
+
+    private var tileGrid: some View {
+        LazyVGrid(columns: columns, spacing: 4) {
+            tileCell(key: "", name: "None", symbol: "rectangle.dashed", colour: Theme.settings)
+            ForEach(TileCatalog.all) { t in
+                tileCell(key: t.key, name: t.name, symbol: t.symbol, colour: t.colour)
+            }
+        }
+        .planCard()
+    }
+
+    private func tileCell(key: String, name: String, symbol: String, colour: Color) -> some View {
+        let on = tile == key
+        return Button { tile = key } label: {
+            VStack(spacing: 2) {
+                IconBadge(symbol: symbol, colour: colour, size: 30)
+                Text(name).font(.caption2).foregroundStyle(.primary).lineLimit(1)
+            }
+            .padding(4)
+            .frame(maxWidth: .infinity)
+            .background(on ? Theme.wash(colour, scheme) : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? colour : Color.clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("step-tile-\(key.isEmpty ? "none" : key)")
+    }
+
+    private func field<C: View>(symbol: String, colour: Color, @ViewBuilder _ content: () -> C) -> some View {
+        HStack(spacing: 8) {
+            IconBadge(symbol: symbol, colour: colour)
+            content()
+        }
+        .padding(.horizontal, 0)
+    }
+
+    // MARK: actions
+
+    private func retitle(_ name: String) {
+        if title.isEmpty || title == autoTitle { title = name }
+        autoTitle = name
+    }
+
+    private func pick(_ key: String) {
+        appKey = key
+        if let e = AppCatalog.entry(key) {
+            link = e.links.first?.url ?? ""
+            tile = e.tile
+            retitle(e.name)
+        } else if key == "other" {
+            retitle(otherName)
+        } else {
+            link = ""
+            retitle("")
+        }
+    }
+
+    private func built() -> Step {
+        var s = original
+        let words = title.trimmingCharacters(in: .whitespaces)
+        let theApp = entry
+        s.app = theApp?.key ?? ""
+        switch appKey {
+        case "other": s.link = otherLink.trimmingCharacters(in: .whitespaces)
+        case "": s.link = ""
+        default: s.link = link
+        }
+        if appKey != initialKey {
+            s.symbol = appKey == "other" ? "arrow.up.forward.app.fill" : ""
+            s.colour = ""
+        }
+        let fallback = theApp?.name ?? otherName.trimmingCharacters(in: .whitespaces)
+        s.title = !words.isEmpty ? words : (fallback.isEmpty ? "Step" : fallback)
+        s.line = line.trimmingCharacters(in: .whitespaces)
+        s.must = must
+        s.minutes = minutes
+        s.tile = tile
+        return s
+    }
+
+    private func same(_ a: Step, _ b: Step) -> Bool {
+        a.title == b.title && a.line == b.line && a.app == b.app && a.link == b.link && a.must == b.must
+            && a.minutes == b.minutes && a.tile == b.tile && a.symbol == b.symbol && a.colour == b.colour
+    }
+
+    private func save() {
+        let s = built()
+        if exists, !same(s, original), store.data.listsUsing(original.id).count > 1 {
+            askWhere = true
+            return
+        }
+        store.save(step: s)
+        dismiss()
+    }
+
+    private func saveAsNew() {
+        let b = built()
+        let n = Step(id: newID("step"), title: b.title, line: b.line, app: b.app, link: b.link,
+                     must: b.must, minutes: b.minutes, tile: b.tile, symbol: b.symbol, colour: b.colour)
+        store.save(step: n)
+        onSavedAsNew?(original.id, n.id)
+        dismiss()
+    }
+}

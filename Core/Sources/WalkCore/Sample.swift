@@ -1,0 +1,103 @@
+import Foundation
+
+// Invented data for the pictures, the screen tests and the "Start with examples" button. Nothing here is real.
+
+public extension WalkData {
+    /// The example steps and lists (no history). Used by "Start with examples" on a first start.
+    static func examples(now: Date = .stamp) -> WalkData {
+        func s(_ id: String, _ title: String, _ line: String, _ app: String, _ link: String, must: Bool = true, min: Int = 1, tile: String = "",
+               symbol: String = "", colour: String = "") -> Step {
+            Step(id: "step_" + id, title: title, line: line, app: app, link: link, must: must, minutes: min, tile: tile, symbol: symbol, colour: colour, now: now)
+        }
+        let steps = [
+            s("habits", "Tracking", "Tick today\u{2019}s habits", "tracking", "amstracking://today", min: 2, tile: "habits"),
+            s("tasks", "PARAGON", "Pick tomorrow\u{2019}s three tasks", "paragon", "amspara:///list/today", min: 3, tile: "tasks"),
+            s("cal", "Calendar", "Look at tomorrow", "calendar", "calshow://", min: 1, tile: "calendar"),
+            s("budget", "Budget", "Check the pay month", "steward", "amsfinancialsteward://", must: false, min: 2, tile: "budget", symbol: "chart.pie.fill", colour: "3F7FE0"),
+            s("wealth", "Wealth", "Look at the total", "steward", "amsfinancialsteward://", must: false, min: 1, tile: "wealth"),
+            s("diary", "Diary in PARAGON", "Three lines about today", "paragon", "amspara://capture", min: 3, symbol: "pencil.line", colour: "B0466A"),
+            s("clothes", "Clothes", "Lay out tomorrow\u{2019}s clothes", "", "", must: false, min: 1, symbol: "tshirt.fill", colour: "6B5B95"),
+            s("night", "Magic Morning", "Choose the routine \u{00B7} Good night", "morning", "amsmorning://open", min: 1, tile: "sleep", symbol: "moon.stars.fill", colour: "4B3F8F"),
+            s("weather", "Weather", "What to wear today", "weather", "weather://", must: false, min: 1, tile: "weather"),
+            s("caltoday", "Calendar", "Look at today", "calendar", "calshow://", min: 1, tile: "calendar"),
+            s("training", "Triathlon Training", "See today\u{2019}s session", "triathlon", "amsworkoutsync://today", min: 1, tile: "training"),
+            s("inbox", "PARAGON inbox", "Empty the inbox", "paragon", "amspara:///list/inbox", must: false, min: 4, symbol: "tray.full.fill"),
+            s("subs", "Subscriptions", "Anything renewing this week?", "subscriptions", "amssubscriptions://inbox", must: false, min: 1, tile: "subscriptions"),
+            s("seed", "Seedboard", "Sort the waiting seeds", "seedboard", "seedboard://", must: false, min: 3, tile: "seedboard"),
+            s("parcels", "PackTrack", "Parcels on the way", "packtrack", "https://marsch124.github.io/AMS-PackTrack/", must: false, min: 1, tile: "packtrack"),
+            s("health", "Health Mgt", "Anything due this week?", "health", "amshealth://", must: false, min: 2, tile: "health"),
+            s("reading", "Reading", "Note today\u{2019}s pages", "reading", "amsreading://", must: false, min: 1, tile: "reading"),
+        ]
+        func l(_ id: String, _ name: String, _ part: PartOfDay, _ ids: [String]) -> WalkList {
+            WalkList(id: "list_" + id, name: name, part: part, stepIDs: ids.map { "step_" + $0 }, now: now)
+        }
+        let lists = [
+            l("workeve", "Workday evening", .evening, ["habits", "tasks", "cal", "budget", "diary", "night"]),
+            l("frieve", "Friday evening", .evening, ["habits", "budget", "wealth", "subs", "tasks", "cal", "night"]),
+            l("sunday", "Sunday review", .evening, ["habits", "inbox", "seed", "parcels", "health", "reading", "cal", "night"]),
+            l("workmorn", "Workday morning", .morning, ["weather", "caltoday", "training", "tasks"]),
+            l("weekendmorn", "Weekend morning", .morning, ["weather", "caltoday", "reading"]),
+        ]
+        var week = WeekPlan(modifiedAt: now)
+        for d in 1...5 { week.lists["\(d)m"] = "list_workmorn" }
+        for d in 1...4 { week.lists["\(d)e"] = "list_workeve" }
+        week.lists["5e"] = "list_frieve"; week.lists["6m"] = "list_weekendmorn"; week.lists["7m"] = "list_weekendmorn"; week.lists["7e"] = "list_sunday"
+        week.times = ["6m": 8 * 60 + 30, "7m": 8 * 60 + 30, "7e": 19 * 60, "5e": 21 * 60]
+        return WalkData(steps: steps, lists: lists, runs: [], week: week, board: BoardPlan(modifiedAt: now))
+    }
+
+    /// The examples plus five weeks of invented history, and — when `running` — this slot's walk-through under way
+    /// with its first step ticked. For pictures and screen tests only.
+    static func sample(now: Date = Date(), running: Bool = false, calendar: Calendar = .current) -> WalkData {
+        var data = examples(now: Date(timeIntervalSince1970: 1_760_000_000))
+        let clock = WeekClock.now(now, calendar: calendar)
+        for back in 1...35 {
+            guard let day = Day.adding(clock.day, days: -back, calendar: calendar), let date = Day.date(day, calendar: calendar) else { continue }
+            let wd = WeekClock.weekday(date, calendar: calendar)
+            for part in PartOfDay.allCases {
+                guard let list = data.list(data.week.listID(Slot(wd, part))) else { continue }
+                if part == .morning, back % 9 == 4 { continue }                      // a missed morning
+                var run = Run.start(list: list, in: data, day: day, part: part, now: date.addingTimeInterval(part == .morning ? 7 * 3600 : 20.5 * 3600))
+                let ids = run.record.results.map(\.stepID)
+                for (i, id) in ids.enumerated() {
+                    let t = run.record.startedAt.addingTimeInterval(Double(i + 1) * 60)
+                    if part == .evening, back % 11 == 5 { run.skip(id, now: t) }                            // an evening let go
+                    else if (part == .evening && back % 7 == 3 && i % 3 == 1) || (part == .morning && back % 5 == 2 && i == ids.count - 1) { run.skip(id, now: t) }
+                    else if i == 0 && back % 4 == 0 { run.selfTick(id, now: t) }
+                    else { run.tick(id, now: t) }
+                }
+                data.runs.append(run.record)
+            }
+        }
+        if running, let list = data.list(data.week.listID(clock.slot)) ?? data.list("list_workeve") {
+            var run = Run.start(list: list, in: data, day: clock.day, part: clock.slot.part, now: now.toMillisecond)
+            if let first = run.current { run.selfTick(first.stepID, now: now.toMillisecond) }
+            data.runs.append(run.record)
+        }
+        return data
+    }
+}
+
+public extension TileReading {
+    /// Invented figures for every tile, for the pictures and the demo.
+    static func sample(_ key: String, now: Date = Date()) -> TileReading {
+        switch key {
+        case "wealth": return TileReading(figure: "2,41 M kr", line: "\u{2191} 1,2 % this month", graphic: .spark([20, 21, 20.5, 23, 22.6, 24.8, 24.5, 26.7, 28]), updated: now)
+        case "budget": return TileReading(figure: "3 450 kr", line: "left \u{00B7} 9 days to payday", graphic: .bar(0.62), updated: now)
+        case "calendar": return TileReading(figure: "3 events", line: "first 09:00 Dentist", graphic: .strip([0.18...0.28, 0.45...0.65, 0.8...0.88]), updated: now)
+        case "tasks": return TileReading(figure: "4 tomorrow", line: "3 picked", graphic: .dots(total: 4, filled: 3), updated: now)
+        case "habits": return TileReading(figure: "7 of 7", line: "all done today", graphic: .dots(total: 7, filled: 7), nothingOpen: true, updated: now)
+        case "sleep": return TileReading(figure: "6 h 20", line: "last night \u{00B7} goal 6 h", graphic: .bar(1), updated: now)
+        case "training": return TileReading(figure: "Swim 45", line: "tomorrow 06:30", graphic: .dots(total: 7, filled: 4), updated: now)
+        case "weather": return TileReading(figure: "\u{2212}2\u{00B0} / 3\u{00B0}", line: "snow 14\u{2013}17", graphic: .strip([0.5...0.69]), updated: now)
+        case "packtrack": return TileReading(figure: "2 parcels", line: "next: Thursday", graphic: .dots(total: 2, filled: 1), updated: now)
+        case "countdown": return TileReading(figure: "12 days", line: "to the trip home", graphic: .bar(0.7), updated: now)
+        case "subscriptions": return TileReading(figure: "129 kr", line: "renews in 3 days", graphic: .bar(0.9), updated: now)
+        case "health": return TileReading(figure: "9 days", line: "to the check-up", graphic: .bar(0.55), updated: now)
+        case "reading": return TileReading(figure: "62 %", line: "38 pages left", graphic: .bar(0.62), updated: now)
+        case "ferment": return TileReading(figure: "2 jars", line: "taste on Thursday", graphic: .dots(total: 2, filled: 2), updated: now)
+        case "seedboard": return TileReading(figure: "3 seeds", line: "waiting to be sorted", graphic: .dots(total: 3, filled: 0), updated: now)
+        default: return .empty
+        }
+    }
+}

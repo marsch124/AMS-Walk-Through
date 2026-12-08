@@ -1,0 +1,105 @@
+import XCTest
+
+/// One screen test per screen; things are found by their identifier. Invented data only (`-demo`), a fixed clock
+/// (Tuesday 8 Dec 2026, 20:31), never iCloud.
+final class WalkUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    @discardableResult
+    private func launch(_ extra: [String] = [], look: String = "light") -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-demoTime", "2026-12-08T20:31", "-look", look] + extra
+        app.launch()
+        return app
+    }
+    private func find(_ app: XCUIApplication, _ id: String, timeout: TimeInterval = 8) -> XCUIElement {
+        let e = app.descendants(matching: .any).matching(identifier: id).firstMatch
+        XCTAssertTrue(e.waitForExistence(timeout: timeout), "missing: \(id)")
+        return e
+    }
+
+    func testWelcomeStartsWithExamples() {
+        let app = launch(["-empty"])
+        find(app, "welcome-examples").tap()
+        XCTAssertEqual(find(app, "today-title").label, "Tuesday evening")
+        find(app, "today-start")
+    }
+
+    func testWalkThroughTicksSkipsAndFinishes() {
+        let app = launch()
+        find(app, "today-start").tap()
+        // Tracking has nothing open in the sample: it ticked by itself, PARAGON is up as step 2 of 6.
+        XCTAssertEqual(find(app, "run-title").label, "PARAGON")
+        XCTAssertTrue(find(app, "run-place").label.hasPrefix("Step 2 of 6"))
+        find(app, "run-done").tap()
+        XCTAssertEqual(find(app, "run-title").label, "Calendar")
+        find(app, "run-not-done").tap()                       // the tick is taken back: PARAGON is up again
+        XCTAssertEqual(find(app, "run-title").label, "PARAGON")
+        find(app, "run-skip").tap()
+        for _ in 0..<4 { find(app, "run-done").tap() }
+        XCTAssertEqual(find(app, "finished-title").label, "Done for tonight")
+    }
+
+    func testBoardShowsTilesAndChooser() {
+        let app = launch(["-tab", "board"])
+        find(app, "board-screen")
+        for key in ["wealth", "budget", "calendar", "seedboard"] { find(app, "tile-\(key)") }
+        find(app, "board-choose").tap()
+        find(app, "tiles-row-wealth")
+        find(app, "tiles-save").tap()
+    }
+
+    func testPlanPlaceSheetAndList() {
+        let app = launch(["-tab", "plan"])
+        find(app, "week-cell-2e").tap()
+        find(app, "place-list-list_workeve")
+        find(app, "place-cancel").tap()
+        find(app, "plan-list-list_workeve").tap()
+        find(app, "list-step-step_tasks")
+    }
+
+    func testHistoryMonth() {
+        let app = launch(["-tab", "history"])
+        XCTAssertEqual(find(app, "history-month-title").label, "December 2026")
+        find(app, "history-skipped-card")
+        find(app, "history-prev").tap()
+        XCTAssertEqual(find(app, "history-month-title").label, "November 2026")
+    }
+
+    func testSettingsGuideAndVersion() {
+        let app = launch(["-settings"])
+        find(app, "settings-reminders")
+        find(app, "settings-guide").tap()
+        find(app, "guide-screen")
+    }
+
+    /// The pictures for How it works and for checking by eye — only with TEST_RUNNER_SHOTS=<folder>.
+    func testPictures() throws {
+        guard let folder = ProcessInfo.processInfo.environment["SHOTS"] else { throw XCTSkip("no SHOTS folder") }
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        func shot(_ name: String, _ look: String) {
+            sleep(1)
+            let url = URL(fileURLWithPath: folder).appendingPathComponent("\(device)-\(name)-\(look == "light" ? "day" : "night").png")
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: url)
+        }
+        for look in ["light", "dark"] {
+            var app = launch(look: look)
+            shot("today", look)
+            app = launch(["-running"], look: look)
+            find(app, "run-title"); shot("run", look)
+            app = launch(["-tab", "board"], look: look)
+            find(app, "tile-wealth"); shot("board", look)
+            app = launch(["-tab", "plan"], look: look)
+            find(app, "week-cell-2e"); shot("week", look)
+            find(app, "week-cell-2e").tap(); find(app, "place-cancel"); shot("place", look)
+            find(app, "place-cancel").tap()
+            find(app, "plan-list-list_workeve").tap(); find(app, "list-step-step_tasks"); shot("list", look)
+            find(app, "list-step-step_tasks").tap(); find(app, "step-save"); shot("step", look)
+            app = launch(["-tab", "history"], look: look)
+            find(app, "history-month-title"); shot("history", look)
+            app = launch(["-settings"], look: look)
+            find(app, "settings-reminders"); shot("settings", look)
+            find(app, "settings-guide").tap(); find(app, "guide-screen"); shot("guide", look)
+        }
+    }
+}

@@ -1,0 +1,68 @@
+import SwiftUI
+import WalkCore
+
+@main
+struct WalkApp: App {
+    @StateObject private var store: Store
+    @StateObject private var tiles: TileCenter
+    @StateObject private var walk: Walk
+
+    init() {
+        let s = Store(), t = TileCenter()
+        _store = StateObject(wrappedValue: s)
+        _tiles = StateObject(wrappedValue: t)
+        _walk = StateObject(wrappedValue: Walk(store: s, tiles: t))
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(store).environmentObject(tiles).environmentObject(walk)
+                .modifier(TestLook())
+        }
+    }
+}
+
+/// `-look dark` / `-look light` force the look for pictures (simulators turn dark by themselves after sunset).
+private struct TestLook: ViewModifier {
+    private static let forced: ColorScheme? = {
+        let a = ProcessInfo.processInfo.arguments
+        guard let i = a.firstIndex(of: "-look"), i + 1 < a.count else { return nil }
+        return a[i + 1] == "dark" ? .dark : a[i + 1] == "light" ? .light : nil
+    }()
+    func body(content: Content) -> some View { content.preferredColorScheme(TestLook.forced) }
+}
+
+/// Four tabs: Today (walk), Board (tiles), Plan (set it up), History. The gear on Today and Board opens Settings.
+struct RootView: View {
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var walk: Walk
+    @Environment(\.scenePhase) private var phase
+    @State private var tab = RootView.firstTab
+    @State private var showSettings = ProcessInfo.processInfo.arguments.contains("-settings")
+
+    /// `-tab board|plan|history` opens on that tab (pictures and screen tests).
+    private static let firstTab: String = {
+        let a = ProcessInfo.processInfo.arguments
+        guard let i = a.firstIndex(of: "-tab"), i + 1 < a.count else { return "today" }
+        return a[i + 1]
+    }()
+
+    var body: some View {
+        TabView(selection: $tab) {
+            Tab("Today", systemImage: "figure.walk", value: "today") {
+                TodayScreen(goToPlan: { tab = "plan" }, openSettings: { showSettings = true })
+            }
+            Tab("Board", systemImage: "square.grid.3x3.fill", value: "board") {
+                BoardScreen(openSettings: { showSettings = true })
+            }
+            Tab("Plan", systemImage: "calendar.day.timeline.left", value: "plan") { PlanScreen() }
+            Tab("History", systemImage: "circle.grid.3x3.fill", value: "history") { HistoryScreen() }
+        }
+        .tint(tab == "board" ? Theme.board : tab == "plan" ? Theme.plan : tab == "history" ? Theme.history : Theme.today)
+        .sheet(isPresented: $showSettings) { SettingsScreen() }
+        .onChange(of: phase) { _, new in if new == .active { walk.cameBack() } }
+        .onAppear { walk.cameBack() }
+        .onOpenURL { url in if let t = walk.handle(url) { tab = t } }
+    }
+}
