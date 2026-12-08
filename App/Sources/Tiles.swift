@@ -30,6 +30,7 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let health = HKHealthStore()
     private let location = CLLocationManager()
     private var lastPart: PartOfDay = .evening
+    private var lastDay = WeekClock.now(Date()).day
     private let demo = Store.isDemo || Store.isUITesting
 
     override init() {
@@ -52,13 +53,13 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func allowCalendar() async {
         _ = try? await events.requestFullAccessToEvents()
-        refreshPermissions(); await refresh(part: lastPart)
+        refreshPermissions(); await refresh(part: lastPart, day: lastDay)
     }
     func allowHealth() async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
         try? await health.requestAuthorization(toShare: [], read: [HKCategoryType(.sleepAnalysis)])
         healthAsked = true; UserDefaults.standard.set(true, forKey: "tiles.healthAsked")
-        await refresh(part: lastPart)
+        await refresh(part: lastPart, day: lastDay)
     }
     func allowWeather() {
         if location.authorizationStatus == .notDetermined { location.requestWhenInUseAuthorization() } else { location.requestLocation() }
@@ -66,13 +67,16 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // MARK: Reading
 
-    /// Evening tiles look at tomorrow, morning tiles at today.
-    func refresh(part: PartOfDay) async {
-        lastPart = part
+    /// Evening tiles look at the day after the walk-through's day, morning tiles at that day itself.
+    /// `day` is the day the walk-through belongs to (at 01:00 on Wednesday that is still Tuesday).
+    func refresh(part: PartOfDay, day: String) async {
+        lastPart = part; lastDay = day
         guard !demo else { return }
         refreshPermissions()
         let now = Date(), cal = Calendar.current
-        let dayStart = cal.startOfDay(for: part == .evening ? (cal.date(byAdding: .day, value: 1, to: now) ?? now) : now)
+        let slotDay = Day.date(day, calendar: cal) ?? cal.startOfDay(for: now)
+        let dayStart = cal.startOfDay(for: part == .evening ? (cal.date(byAdding: .day, value: 1, to: slotDay) ?? slotDay) : slotDay)
+        let ahead = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: dayStart).day ?? 0
         let word = part == .evening ? "tomorrow" : "today"
 
         if calendarAllowed {
@@ -82,21 +86,21 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
             readings["calendar"] = TileMaker.calendar(events: list, dayStart: dayStart, dayWord: word, now: now)
         }
         if healthAsked, HKHealthStore.isHealthDataAvailable() {
-            readings["sleep"] = TileMaker.sleep(minutes: await sleepMinutes(now: now), now: now)
+            readings["sleep"] = TileMaker.sleep(minutes: await sleepMinutes(day: slotDay), now: now)
         }
         if weatherAllowed {
             if place == nil { location.requestLocation() }
-            if let p = place, let w = await weather(at: p, tomorrow: part == .evening, word: word, now: now) { readings["weather"] = w }
+            if let p = place, let w = await weather(at: p, ahead: ahead, word: word, now: now) { readings["weather"] = w }
         }
         updated = now
     }
 
-    /// Minutes asleep in the night that ended this morning (yesterday 15:00 → today 15:00), sources laid over each other once.
-    private func sleepMinutes(now: Date) async -> Int? {
+    /// Minutes asleep in the night that ended on the morning of the walk-through's day
+    /// (the day before 15:00 → that day 15:00), sources laid over each other once.
+    private func sleepMinutes(day: Date) async -> Int? {
         let cal = Calendar.current
-        guard let end = cal.date(bySettingHour: 15, minute: 0, second: 0, of: now) else { return nil }
-        let to = end > now ? end : (cal.date(byAdding: .day, value: 1, to: end) ?? end)
-        guard let from = cal.date(byAdding: .day, value: -1, to: to) else { return nil }
+        guard let to = cal.date(bySettingHour: 15, minute: 0, second: 0, of: day),
+              let from = cal.date(byAdding: .day, value: -1, to: to) else { return nil }
         let asleep = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue))
         let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: HKQuery.predicateForSamples(withStart: from, end: to))],
                                             sortDescriptors: [SortDescriptor(\.startDate)])
@@ -128,11 +132,12 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         struct Hourly: Decodable { var precipitation: [Double]; var snowfall: [Double] }
         var daily: Daily; var hourly: Hourly
     }
-    private func weather(at p: CLLocationCoordinate2D, tomorrow: Bool, word: String, now: Date) async -> TileReading? {
+    private func weather(at p: CLLocationCoordinate2D, ahead: Int, word: String, now: Date) async -> TileReading? {
         let address = "https://api.open-meteo.com/v1/forecast?latitude=\(p.latitude)&longitude=\(p.longitude)&hourly=precipitation,snowfall&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2"
         guard let url = URL(string: address), let (bytes, _) = try? await URLSession.shared.data(from: url),
               let f = try? JSONDecoder().decode(Forecast.self, from: bytes) else { return nil }
-        let i = tomorrow ? 1 : 0
+        guard (0...1).contains(ahead) else { return nil }
+        let i = ahead
         guard f.daily.temperature_2m_max.count > i, f.daily.temperature_2m_min.count > i, f.hourly.precipitation.count >= (i + 1) * 24 else { return nil }
         let hours = (0..<24).filter { f.hourly.precipitation[i * 24 + $0] >= 0.2 }
         let snow = f.hourly.snowfall.count >= (i + 1) * 24 && hours.contains { f.hourly.snowfall[i * 24 + $0] > 0 }
@@ -150,7 +155,7 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         let lat = c.latitude, lon = c.longitude
         Task { @MainActor in
             self.place = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-            await self.refresh(part: self.lastPart)
+            await self.refresh(part: self.lastPart, day: self.lastDay)
         }
     }
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}

@@ -26,6 +26,29 @@ public enum WeekClock {
         return (Day.text(date, calendar: calendar), Slot(weekday(date, calendar: calendar), part))
     }
 
+    /// The slot before this one, with its day: Wednesday morning → Tuesday evening.
+    public static func previous(day: String, slot: Slot, calendar: Calendar = .current) -> (day: String, slot: Slot) {
+        if slot.part == .evening { return (day, Slot(slot.weekday, .morning)) }
+        let before = Day.adding(day, days: -1, calendar: calendar) ?? day
+        return (before, Slot((slot.weekday + 5) % 7 + 1, .evening))
+    }
+
+    /// A walk-through still being walked keeps its place on screen for this long after the clock moved to the next slot.
+    public static let grace: TimeInterval = 3600
+
+    /// The slot the Today page shows: the clock's slot — or the one before, while its walk-through is unfinished
+    /// and was touched within the last hour (so 15:00 or 03:00 passing does not take a walk away mid-step).
+    public static func shown(_ date: Date, data: WalkData, calendar: Calendar = .current) -> (day: String, slot: Slot) {
+        let n = now(date, calendar: calendar)
+        if data.run(day: n.day, part: n.slot.part) != nil { return n }
+        let p = previous(day: n.day, slot: n.slot, calendar: calendar)
+        if let run = data.run(day: p.day, part: p.slot.part), !run.isFinished {
+            let since = date.timeIntervalSince(run.meta.modifiedAt)
+            if since >= 0, since < grace { return p }
+        }
+        return n
+    }
+
     /// The slot after this one, with its day: Tuesday evening → Wednesday morning.
     public static func next(day: String, slot: Slot, calendar: Calendar = .current) -> (day: String, slot: Slot) {
         if slot.part == .morning { return (day, Slot(slot.weekday, .evening)) }
@@ -43,7 +66,9 @@ public struct Run: Equatable {
 
     /// A new walk-through of a list. Short = only the must steps.
     public static func start(list: WalkList, in data: WalkData, day: String, part: PartOfDay, short: Bool = false, now: Date = .stamp) -> Run {
-        let steps = data.steps(of: list).filter { !short || $0.must }
+        // A step can stand in a list only once: the second copy could never be ticked.
+        var seen = Set<String>()
+        let steps = data.steps(of: list).filter { (!short || $0.must) && seen.insert($0.id).inserted }
         let results = steps.map { StepResult(stepID: $0.id, title: $0.title, app: $0.app) }
         return Run(record: RunRecord(day: day, part: part, listID: list.id, listName: list.name, results: results, short: short, now: now))
     }
@@ -77,7 +102,8 @@ public struct Run: Equatable {
     @discardableResult
     public mutating func selfTickWhileNothingOpen(_ nothingOpen: (String) -> Bool, now: Date = .stamp) -> [String] {
         var ticked: [String] = []
-        while let c = current, nothingOpen(c.stepID) { selfTick(c.stepID, now: now); ticked.append(c.stepID) }
+        var left = record.results.count          // never more rounds than there are steps
+        while left > 0, let c = current, nothingOpen(c.stepID) { selfTick(c.stepID, now: now); ticked.append(c.stepID); left -= 1 }
         return ticked
     }
 }
@@ -86,7 +112,13 @@ public struct Run: Equatable {
 public enum ReturnRule {
     /// Coming back sooner than this is not a visit (the other app did not open, or a system question was closed).
     public static let shortest: TimeInterval = 3
-    public static func ticks(openedAt: Date, returnedAt: Date) -> Bool { returnedAt.timeIntervalSince(openedAt) >= shortest }
+    /// Coming back later than this is no longer "coming back from that step".
+    public static let longest: TimeInterval = 3 * 3600
+    /// `wentAway`: this app really left the screen after the step was opened (a system question over the app does not count).
+    public static func ticks(openedAt: Date, returnedAt: Date, wentAway: Bool = true) -> Bool {
+        let gap = returnedAt.timeIntervalSince(openedAt)
+        return wentAway && gap >= shortest && gap <= longest
+    }
 }
 
 // MARK: - The month view

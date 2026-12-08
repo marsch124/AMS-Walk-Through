@@ -9,10 +9,17 @@ struct PlanScreen: View {
     @EnvironmentObject private var store: Store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var scheme
+    private struct CoverID: Identifiable { let id: String }
     @State private var path: [Route] = []
     @State private var selected: String?
     @State private var draftIDs: [String] = []
     @State private var incoming: [String] = []
+    @State private var pending: ListDraftState?
+    @State private var switchTo: String?
+    @State private var askSwitch = false
+    @State private var coverList: String?
+    @State private var newDraft: WalkList?
+    @State private var switchNew: WalkList?      // a new list waiting for the answer to "Save the changes?"
 
     var body: some View {
         if sizeClass == .regular { wide } else { narrow }
@@ -35,9 +42,15 @@ struct PlanScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Route.self) { route in
                 switch route {
-                case .list(let id): ListEditor(listID: id, onOpenList: { open($0) })
+                case .list: StepLibrary()
                 case .library: StepLibrary()
                 }
+            }
+            .fullScreenCover(item: Binding(get: { coverList.map { CoverID(id: $0) } }, set: { coverList = $0?.id })) { c in
+                NavigationStack {
+                    ListEditor(listID: c.id, newList: newDraft, onOpenList: { open($0) })
+                }
+                .id(c.id)
             }
             .accessibilityIdentifier("plan-screen")
         }
@@ -70,9 +83,9 @@ struct PlanScreen: View {
                 .frame(width: geo.size.width * 0.34)
                 Divider()
                 Group {
-                    if let id = selected, store.data.list(id) != nil {
-                        ListEditor(listID: id, embedded: true, draftIDs: $draftIDs, incoming: $incoming,
-                                   onOpenList: { open($0) }, onRemoved: { selected = nil })
+                    if let id = selected, store.data.list(id) != nil || newDraft?.id == id {
+                        ListEditor(listID: id, embedded: true, draftIDs: $draftIDs, incoming: $incoming, pending: $pending, newList: newDraft,
+                                   onOpenList: { open($0) }, onRemoved: { selected = nil; pending = nil })
                             .id(id)
                     } else {
                         VStack(spacing: 6) {
@@ -95,6 +108,14 @@ struct PlanScreen: View {
         }
         .background(Theme.page(scheme).ignoresSafeArea())
         .accessibilityIdentifier("plan-screen")
+        .confirmationDialog("Save the changes to “\(pending?.draft.name ?? "")”?", isPresented: $askSwitch, titleVisibility: .visible) {
+            Button("Save") {
+                if let p = pending { _ = ListEditor.commit(p, store: store) }
+                applySwitch()
+            }
+            Button("Discard changes", role: .destructive) { applySwitch() }
+            Button("Keep editing", role: .cancel) { switchTo = nil; switchNew = nil }
+        }
     }
 
     // MARK: shared pieces
@@ -117,10 +138,10 @@ struct PlanScreen: View {
             }
             ForEach(store.data.liveLists.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) { l in
                 if sizeClass == .regular {
-                    Button { selected = l.id } label: { listRow(l) }
+                    Button { open(l.id) } label: { listRow(l) }
                         .buttonStyle(.plain).accessibilityIdentifier("plan-list-\(l.id)")
                 } else {
-                    NavigationLink(value: Route.list(l.id)) { listRow(l) }
+                    Button { open(l.id) } label: { listRow(l) }
                         .buttonStyle(.plain).accessibilityIdentifier("plan-list-\(l.id)")
                 }
             }
@@ -151,12 +172,28 @@ struct PlanScreen: View {
     // MARK: actions
 
     private func open(_ id: String) {
-        if sizeClass == .regular { selected = id } else { path.append(.list(id)) }
+        if sizeClass == .regular {
+            switchNew = nil
+            if pending != nil && id != selected { switchTo = id; askSwitch = true } else { selected = id }
+        } else {
+            // A short wait lets a closing sheet or the open editor finish first.
+            coverList = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { coverList = id }
+        }
+    }
+
+    private func applySwitch() {
+        if let n = switchNew, n.id == switchTo { newDraft = n }
+        switchNew = nil
+        selected = switchTo
+        switchTo = nil
+        pending = nil
+        askSwitch = false
     }
 
     private func newList() {
         let l = WalkList(name: "New list", part: .evening)
-        store.save(list: l)
-        open(l.id)
+        // With unsaved changes open, the draft on screen must stay until the person has answered.
+        if pending != nil { switchNew = l; switchTo = l.id; askSwitch = true } else { newDraft = l; open(l.id) }
     }
 }

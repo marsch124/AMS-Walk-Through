@@ -69,7 +69,7 @@ struct SettingsScreen: View {
                           id: String, action: @escaping () -> Void) -> some View {
         row(symbol, colour, title) {
             if done {
-                Label(doneWord, systemImage: "checkmark.circle.fill").font(.subheadline)
+                Label(doneWord, systemImage: "lock.open.fill").font(.subheadline)
                     .foregroundStyle(Theme.ink(Theme.done, scheme))
             } else {
                 Button("Allow", action: action)
@@ -113,7 +113,7 @@ struct SettingsScreen: View {
         card("Tiles from this iPhone") {
             allowRow(symbol: "calendar", colour: Color(hex: "E0453A"), title: "Calendar", done: tiles.calendarAllowed,
                      doneWord: "Allowed", id: "settings-allow-calendar") { Task { await tiles.allowCalendar() } }
-            allowRow(symbol: "moon.stars.fill", colour: Color(hex: "4B3F8F"), title: "Sleep from Apple Health", done: tiles.healthAsked,
+            allowRow(symbol: "bed.double.fill", colour: Color(hex: "4B3F8F"), title: "Sleep from Apple Health", done: tiles.healthAsked,
                      doneWord: "Asked", id: "settings-allow-health") { Task { await tiles.allowHealth() } }
             note("Apple does not tell apps whether you said yes; if the Sleep tile stays empty, allow it in the Health app.")
             allowRow(symbol: "cloud.sun.fill", colour: Color(hex: "4A9BE8"), title: "Weather", done: tiles.weatherAllowed,

@@ -25,6 +25,8 @@ struct StepEditor: View {
     @State private var tile: String
     @State private var autoTitle: String
     @State private var askWhere = false
+    @State private var askGone = false
+    @State private var wasStored = false
 
     init(step: Step, onSavedAsNew: ((String, String) -> Void)? = nil) {
         original = step
@@ -78,13 +80,20 @@ struct StepEditor: View {
                         .accessibilityIdentifier("step-save")
                 }
             }
+            .onAppear { wasStored = exists }
             .confirmationDialog(
-                "Used in \(store.data.listsUsing(original.id).count) lists", isPresented: $askWhere, titleVisibility: .visible
+                "Change this step?", isPresented: $askWhere, titleVisibility: .visible
             ) {
                 Button("Change it everywhere") { store.save(step: built()); dismiss() }
-                Button("Save as a new step") { saveAsNew() }
+                Button(onSavedAsNew != nil ? "Save as a new step for this list" : "Save as a new step in the library") { saveAsNew() }
             } message: {
-                Text("Change it in every list, or keep the old step and use a new one here?")
+                Text("“\(original.title)” is used in \(store.data.listsUsing(original.id).count) lists.")
+            }
+            .confirmationDialog(
+                "This step was removed on another device.", isPresented: $askGone, titleVisibility: .visible
+            ) {
+                Button("Save it as a new step") { saveAsNew() }
+                Button("Cancel", role: .cancel) {}
             }
         }
     }
@@ -283,6 +292,7 @@ struct StepEditor: View {
 
     private func save() {
         let s = built()
+        if wasStored && !exists { askGone = true; return }
         if exists, !same(s, original), store.data.listsUsing(original.id).count > 1 {
             askWhere = true
             return

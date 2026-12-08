@@ -1,6 +1,13 @@
 import SwiftUI
 import WalkCore
 
+/// An unsaved draft of a list plus the list as it was loaded (what the user did NOT change is taken from the store on Save).
+struct ListDraftState {
+    var draft: WalkList
+    var original: WalkList
+    var isNew = false
+}
+
 /// One list: name, part, the steps in order. Works on a local draft; Save writes it, Cancel throws it away.
 /// `embedded` = the middle column on iPad (the library is the third column, so no "Add steps" button here).
 struct ListEditor: View {
@@ -8,6 +15,8 @@ struct ListEditor: View {
     var embedded: Bool
     @Binding var draftIDs: [String]
     @Binding var incoming: [String]
+    @Binding var pending: ListDraftState?
+    var newList: WalkList?
     var onOpenList: (String) -> Void
     var onRemoved: () -> Void
 
@@ -15,6 +24,8 @@ struct ListEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @State private var draft = WalkList()
+    @State private var original = WalkList()
+    @State private var removedNote = false
     @State private var loaded = false
     @State private var editingStep: Step?
     @State private var showPicker = false
@@ -23,15 +34,20 @@ struct ListEditor: View {
 
     init(listID: String, embedded: Bool = false,
          draftIDs: Binding<[String]> = .constant([]), incoming: Binding<[String]> = .constant([]),
+         pending: Binding<ListDraftState?> = .constant(nil), newList: WalkList? = nil,
          onOpenList: @escaping (String) -> Void = { _ in }, onRemoved: @escaping () -> Void = {}) {
         self.listID = listID; self.embedded = embedded
-        self._draftIDs = draftIDs; self._incoming = incoming
+        self._draftIDs = draftIDs; self._incoming = incoming; self._pending = pending; self.newList = newList
         self.onOpenList = onOpenList; self.onRemoved = onRemoved
     }
 
     private var stepCount: Int { store.data.steps(of: draft).count }
     private var footer: String {
         "\(Words.steps(stepCount)) · about \(store.data.minutes(of: draft)) min · Short version \(Words.steps(store.data.steps(of: draft).filter { $0.must }.count))"
+    }
+    private var isNew: Bool { store.data.list(listID) == nil && newList?.id == listID }
+    private var hasChanges: Bool {
+        loaded && draft.id == listID && (isNew || draft.name != original.name || draft.part != original.part || draft.stepIDs != original.stepIDs)
     }
     private var places: Int { store.data.week.lists.values.filter { $0 == listID }.count }
     private var shownName: String { draft.name.trimmingCharacters(in: .whitespaces).isEmpty ? "Untitled list" : draft.name }
@@ -85,6 +101,8 @@ struct ListEditor: View {
         }
         .onAppear(perform: load)
         .onChange(of: draft.stepIDs) { draftIDs = draft.stepIDs }
+        .onChange(of: draft) { publish() }
+        .onChange(of: original) { publish() }
         .onChange(of: incoming) { addIncoming() }
         .sheet(item: $editingStep) { s in
             StepEditor(step: s, onSavedAsNew: { old, new in replace(old, with: new) })
@@ -102,6 +120,8 @@ struct ListEditor: View {
         ) {
             Button("Remove", role: .destructive) {
                 store.remove(listID: listID)
+                ReminderCenter.replan(store.data)
+                pending = nil
                 onRemoved()
                 if !embedded { dismiss() }
             }
@@ -173,13 +193,17 @@ struct ListEditor: View {
     private var bottom: some View {
         VStack(spacing: Theme.gap) {
             Text(footer).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            if removedNote {
+                Text("This list was removed on another device.").font(.footnote.weight(.semibold)).foregroundStyle(Theme.warn)
+            }
             if !embedded {
                 Button { showPicker = true } label: { Label("Add steps", systemImage: "plus") }
                     .buttonStyle(MainButtonStyle(colour: Theme.plan))
                     .accessibilityIdentifier("list-add-steps")
             }
             HStack(spacing: Theme.gap) {
-                Button { duplicate() } label: { Label("Duplicate list", systemImage: "plus.square.on.square") }
+                Button { duplicate() } label: { Label(hasChanges ? "Duplicate list (save first)" : "Duplicate list", systemImage: "plus.square.on.square") }
+                    .disabled(hasChanges)
                     .buttonStyle(MainButtonStyle(colour: Theme.settings))
                     .accessibilityIdentifier("list-duplicate")
                 Button { confirmRemove = true } label: { Label("Remove list", systemImage: "minus.circle") }
@@ -194,10 +218,49 @@ struct ListEditor: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
-        guard var l = store.data.list(listID) else { return }
+        guard var l = store.data.list(listID) ?? newList.flatMap({ $0.id == listID ? $0 : nil }) else { return }
         l.stepIDs = l.stepIDs.filter { store.data.step($0) != nil }
         draft = l
+        original = l
         draftIDs = l.stepIDs
+        removedNote = false
+        publish()
+    }
+
+    private func publish() {
+        pending = hasChanges ? ListDraftState(draft: draft, original: original, isNew: isNew) : nil
+    }
+
+    /// Writes a draft. Fields the user did not change come from the stored list if that is newer; no duplicate steps;
+    /// a list that was removed meanwhile is never brought back (returns false).
+    @MainActor
+    static func commit(_ s: ListDraftState, store: Store) -> Bool {
+        let known = store.data.lists.contains { $0.id == s.draft.id }
+        if s.isNew && !known {
+            var l = s.draft
+            let n = l.name.trimmingCharacters(in: .whitespaces)
+            l.name = n.isEmpty ? "Untitled list" : n
+            var seen = Set<String>()
+            l.stepIDs = l.stepIDs.filter { seen.insert($0).inserted }
+            store.save(list: l)
+            ReminderCenter.replan(store.data)
+            return true
+        }
+        guard let stored = store.data.list(s.draft.id) else { return false }
+        var l = s.draft
+        if stored.meta.modifiedAt > s.original.meta.modifiedAt {
+            if l.name == s.original.name { l.name = stored.name }
+            if l.part == s.original.part { l.part = stored.part }
+            if l.stepIDs == s.original.stepIDs { l.stepIDs = stored.stepIDs }
+        }
+        var seen = Set<String>()
+        l.stepIDs = l.stepIDs.filter { seen.insert($0).inserted }
+        let n = l.name.trimmingCharacters(in: .whitespaces)
+        l.name = n.isEmpty ? "Untitled list" : n
+        l.meta = stored.meta
+        store.save(list: l)
+        ReminderCenter.replan(store.data)
+        return true
     }
 
     private func add(_ id: String) {
@@ -212,24 +275,25 @@ struct ListEditor: View {
     }
 
     private func replace(_ old: String, with new: String) {
-        if let i = draft.stepIDs.firstIndex(of: old) { draft.stepIDs[i] = new }
+        if draft.stepIDs.contains(new) { draft.stepIDs.removeAll { $0 == old } }
+        else if let i = draft.stepIDs.firstIndex(of: old) { draft.stepIDs[i] = new }
         if var stored = store.data.list(listID), let i = stored.stepIDs.firstIndex(of: old) {
-            stored.stepIDs[i] = new
+            if stored.stepIDs.contains(new) { stored.stepIDs.remove(at: i) } else { stored.stepIDs[i] = new }
             store.save(list: stored)
         }
     }
 
     private func save() {
         guard draft.id == listID else { if !embedded { dismiss() }; return }
-        var l = draft
-        l.name = l.name.trimmingCharacters(in: .whitespaces).isEmpty ? "Untitled list" : l.name.trimmingCharacters(in: .whitespaces)
-        store.save(list: l)
-        draft = l
-        if !embedded { dismiss() }
+        if ListEditor.commit(ListDraftState(draft: draft, original: original, isNew: isNew), store: store) {
+            if embedded { loaded = false; load() } else { dismiss() }
+        } else {
+            removedNote = true
+        }
     }
 
     private func cancel() {
-        if embedded { loaded = false; load() } else { dismiss() }
+        if embedded { if isNew { onRemoved() } else { loaded = false; load() } } else { dismiss() }
     }
 
     private func duplicate() {

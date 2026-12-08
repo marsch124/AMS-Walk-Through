@@ -137,7 +137,7 @@ struct PlaceSheet: View {
                         VStack(spacing: Theme.gap) {
                             HStack(spacing: 8) {
                                 IconBadge(symbol: "clock.fill", colour: Theme.board)
-                                DatePicker("Reminder time", selection: $time, displayedComponents: .hourAndMinute)
+                                DatePicker("Reminder time", selection: $time, in: Self.range(for: slot.part), displayedComponents: .hourAndMinute)
                             }
                             HStack(spacing: 8) {
                                 IconBadge(symbol: "bell.fill", colour: Theme.history)
@@ -145,6 +145,8 @@ struct PlaceSheet: View {
                             }
                         }
                         .planCard()
+                        Text("Morning walk-throughs are on offer until 15:00, evening ones from 15:00.")
+                            .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .padding(Theme.edge)
@@ -210,7 +212,7 @@ struct PlaceSheet: View {
         loaded = true
         let w = store.data.week
         listID = store.data.list(w.listID(slot)) != nil ? w.listID(slot) : nil
-        time = Self.date(from: w.time(slot))
+        time = Self.date(from: Self.clamped(w.time(slot), slot.part))
         remind = !w.quiet.contains(slot.key)
     }
 
@@ -224,7 +226,7 @@ struct PlaceSheet: View {
 
     private func commit(_ id: String?) {
         let key = slot.key
-        let m = Self.minutes(from: time)
+        let m = Self.clamped(Self.minutes(from: time), slot.part)
         let rem = remind
         store.setWeek { w in
             w.quiet.removeAll { $0 == key }
@@ -237,10 +239,19 @@ struct PlaceSheet: View {
                 w.times[key] = nil
             }
         }
+        ReminderCenter.replan(store.data)
     }
 
+    /// Morning 03:00 to 14:59, evening 15:00 to 23:59.
+    static func limits(_ part: PartOfDay) -> ClosedRange<Int> { part == .morning ? 180...899 : 900...1439 }
+    static func clamped(_ m: Int, _ part: PartOfDay) -> Int { let r = limits(part); return min(max(m, r.lowerBound), r.upperBound) }
+    /// A fixed reference day, so the picker's range never moves.
     static func date(from minutes: Int) -> Date {
-        Calendar.current.date(bySettingHour: (minutes / 60) % 24, minute: minutes % 60, second: 0, of: Date()) ?? Date()
+        Calendar.current.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: (minutes / 60) % 24, minute: minutes % 60)) ?? Date()
+    }
+    static func range(for part: PartOfDay) -> ClosedRange<Date> {
+        let r = limits(part)
+        return date(from: r.lowerBound)...date(from: r.upperBound)
     }
     static func minutes(from date: Date) -> Int {
         let c = Calendar.current.dateComponents([.hour, .minute], from: date)

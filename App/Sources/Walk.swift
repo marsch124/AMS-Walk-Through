@@ -3,7 +3,8 @@ import WalkCore
 import UserNotifications
 
 /// Runs the walk-through: starts it, opens the other app, and ticks the step when he comes back.
-/// What is stored is the `RunRecord` in the store; only "which step is waiting in another app" is kept on this device.
+/// What is stored is the `RunRecord` in the store; only "which step is waiting in another app" and
+/// "which steps he said are NOT done" are kept on this device.
 @MainActor
 final class Walk: ObservableObject {
     let store: Store
@@ -16,7 +17,8 @@ final class Walk: ObservableObject {
 
     init(store: Store, tiles: TileCenter) { self.store = store; self.tiles = tiles }
 
-    var now: (day: String, slot: Slot) { WeekClock.now(AppClock.now) }
+    /// The slot on screen: the clock's slot, or the one before while its walk-through is still being walked.
+    var now: (day: String, slot: Slot) { WeekClock.shown(AppClock.now, data: store.data) }
     var plannedList: WalkList? { store.data.list(store.data.week.listID(now.slot)) }
     var record: RunRecord? { store.data.run(day: now.day, part: now.slot.part) }
     var run: Run? { record.map { Run(record: $0) } }
@@ -24,12 +26,12 @@ final class Walk: ObservableObject {
     // MARK: Starting and stepping
 
     func start(_ list: WalkList, short: Bool) {
-        var run = Run.start(list: list, in: store.data, day: now.day, part: now.slot.part, short: short, now: .stamp)
+        problem = nil; justTicked = nil; clearWaiting(); keptOpen = []
+        let slot = now
+        var run = Run.start(list: list, in: store.data, day: slot.day, part: slot.slot.part, short: short, now: .stamp)
         guard run.total > 0 else { problem = "\u{201C}\(list.name)\u{201D} has no steps yet. Add some in Plan."; return }
         selfTick(&run)
-        justTicked = nil
         store.save(run: run.record)
-        ReminderCenter.replan(store.data)
     }
 
     /// Takes today's walk-through of this slot away so another list (or the same one) can be started.
@@ -37,29 +39,42 @@ final class Walk: ObservableObject {
         guard var r = record else { return }
         r.meta.deletedAt = .stamp
         store.save(run: r)
-        justTicked = nil
+        problem = nil; justTicked = nil; clearWaiting(); keptOpen = []
     }
 
+    /// Applies a change and saves ONLY when something really changed: a save stamps the record, and a stamp
+    /// without a change would let this device win over a tick made on the other one.
     private func change(_ body: (inout Run) -> Void) {
         guard var run = run else { return }
+        let before = run.record
         body(&run)
         selfTick(&run)
-        store.save(run: run.record)
+        if run.record != before { store.save(run: run.record) }
     }
     private func selfTick(_ run: inout Run) {
+        let kept = keptOpen
         run.selfTickWhileNothingOpen { id in
-            guard let s = store.data.step(id), !s.tile.isEmpty else { return false }
+            guard !kept.contains(id), let s = store.data.step(id), !s.tile.isEmpty else { return false }
             return tiles.reading(s.tile).nothingOpen
         }
     }
 
-    func done(_ r: StepResult) { change { $0.tick(r.stepID) }; justTicked = r; clearWaiting() }
-    func skip(_ r: StepResult) { change { $0.skip(r.stepID) }; justTicked = nil; clearWaiting() }
+    func done(_ r: StepResult) { problem = nil; clearWaiting(); change { $0.tick(r.stepID) }; justTicked = r }
+    func skip(_ r: StepResult) { problem = nil; clearWaiting(); change { $0.skip(r.stepID) }; justTicked = nil }
+    /// "Not done": the step is up again and stays up — it is not ticked by itself a second time.
     func notDone(_ r: StepResult) {
+        problem = nil; clearWaiting()
+        keptOpen.insert(r.stepID)
         guard var run = run else { return }
-        run.notDone(r.stepID)            // no self-tick here: he just said it is NOT done
+        run.notDone(r.stepID)
         store.save(run: run.record)
         justTicked = nil
+    }
+
+    /// Steps he took back with "Not done" in this walk-through (this device only).
+    private var keptOpen: Set<String> {
+        get { defaults.string(forKey: "keptOpen.run") == record?.id ? Set(defaults.stringArray(forKey: "keptOpen.steps") ?? []) : [] }
+        set { defaults.set(record?.id, forKey: "keptOpen.run"); defaults.set(Array(newValue), forKey: "keptOpen.steps") }
     }
 
     // MARK: Opening the other app and coming back
@@ -68,7 +83,8 @@ final class Walk: ObservableObject {
         problem = nil
         guard let step = store.data.step(r.stepID), !step.link.isEmpty else { done(r); return }
         guard let url = URL(string: step.link) else { problem = "The address of \u{201C}\(step.title)\u{201D} cannot be read. Change it in Plan."; return }
-        defaults.set(r.stepID, forKey: "waiting.step"); defaults.set(record?.id, forKey: "waiting.run"); defaults.set(Date(), forKey: "waiting.at")
+        defaults.set(r.stepID, forKey: "waiting.step"); defaults.set(record?.id, forKey: "waiting.run")
+        defaults.set(Date(), forKey: "waiting.at"); defaults.set(false, forKey: "waiting.left")
         let name = step.appName.isEmpty ? step.title : step.appName
         UIApplication.shared.open(url, options: [:]) { [weak self] ok in
             Task { @MainActor in
@@ -78,22 +94,25 @@ final class Walk: ObservableObject {
             }
         }
     }
-    private func clearWaiting() { for k in ["waiting.step", "waiting.run", "waiting.at"] { defaults.removeObject(forKey: k) } }
+    private func clearWaiting() { for k in ["waiting.step", "waiting.run", "waiting.at", "waiting.left"] { defaults.removeObject(forKey: k) } }
 
-    /// The app is in front again: the step that was opened is ticked (when he was really away), tiles are read again.
+    /// This app left the screen: if a step was just opened, he really went to the other app.
+    func wentAway() { if defaults.string(forKey: "waiting.step") != nil { defaults.set(true, forKey: "waiting.left") } }
+
+    /// The app is in front again. The opened step is ticked when he was really away (this app left the screen, for
+    /// at least 3 seconds and at most 3 hours). Either way the waiting ends here, so nothing old can tick later.
     func cameBack() {
-        if let id = defaults.string(forKey: "waiting.step"), let at = defaults.object(forKey: "waiting.at") as? Date,
-           defaults.string(forKey: "waiting.run") == record?.id, let r = run?.record.results.first(where: { $0.stepID == id }) {
-            if ReturnRule.ticks(openedAt: at, returnedAt: Date()) {
-                if r.state == .open { done(r) } else { clearWaiting() }
-            }
-            // Sooner than that the other app has not really opened yet (the app is only passing through): keep waiting.
-        } else { clearWaiting() }
-        let part = now.slot.part
+        if let id = defaults.string(forKey: "waiting.step"), let at = defaults.object(forKey: "waiting.at") as? Date {
+            let sameRun = defaults.string(forKey: "waiting.run") == record?.id
+            let away = ReturnRule.ticks(openedAt: at, returnedAt: Date(), wentAway: defaults.bool(forKey: "waiting.left"))
+            let step = run?.record.results.first { $0.stepID == id }
+            clearWaiting()
+            if sameRun, away, let step, step.state == .open { done(step) }
+        }
+        let part = now.slot.part, day = now.day
         Task {
-            await tiles.refresh(part: part)
-            if let run = self.run, !run.isFinished { self.change { _ in } }      // a tile may now say "nothing open"
-            ReminderCenter.replan(self.store.data)
+            await tiles.refresh(part: part, day: day)
+            self.change { _ in }                 // a tile may now say "nothing open"; saved only if something changed
         }
     }
 
@@ -103,7 +122,9 @@ final class Walk: ObservableObject {
         guard url.scheme == "amswalk" else { return nil }
         switch url.host {
         case "done":
-            if let id = defaults.string(forKey: "waiting.step"), let r = run?.record.results.first(where: { $0.stepID == id }), r.state == .open { done(r) }
+            if let id = defaults.string(forKey: "waiting.step"), defaults.string(forKey: "waiting.run") == record?.id,
+               let r = run?.record.results.first(where: { $0.stepID == id }), r.state == .open { done(r) }
+            clearWaiting()
             return "today"
         case "start":
             if record == nil, let list = plannedList { start(list, short: false) }
@@ -114,7 +135,8 @@ final class Walk: ObservableObject {
     }
 }
 
-/// Plans the reminders: one notification per place at its time, for the coming week, renewed whenever the app is used.
+/// Plans the reminders: one notification per place at its time, for the coming week, renewed whenever the
+/// plan, a list or a walk-through changes.
 @MainActor
 enum ReminderCenter {
     static var isOn: Bool { UserDefaults.standard.bool(forKey: "reminders.on") }

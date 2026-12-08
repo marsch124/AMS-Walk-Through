@@ -130,7 +130,7 @@ struct HistoryScreen: View {
 
     private var skippedCard: some View {
         let list = History.mostSkipped(store.data, today: AppClock.now)
-        let c = Color(hex: "D9821F")
+        let c = Theme.history
         return VStack(alignment: .leading, spacing: 4) {
             PartHeading(text: "Skipped most \u{00B7} last 30 days", colour: Theme.history)
             if list.isEmpty {
@@ -215,7 +215,7 @@ private struct DaySheet: View {
     }
 
     private func runCard(_ run: RunRecord) -> some View {
-        let c = run.part == .morning ? Theme.board : Theme.today
+        let c = Theme.history
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 IconBadge(symbol: run.part.symbol, colour: c)
@@ -250,10 +250,10 @@ private struct DaySheet: View {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.done)
             case .skipped:
                 Text("skipped").font(.footnote).foregroundStyle(.secondary)
-                Image(systemName: "arrow.right.circle").foregroundStyle(Theme.skipped)
+                Image(systemName: "arrow.right.circle.fill").foregroundStyle(Theme.skipped)
             case .open:
                 Text("not reached").font(.footnote).foregroundStyle(.secondary)
-                Image(systemName: "circle").foregroundStyle(.secondary)
+                Image(systemName: "circle.dotted").foregroundStyle(.secondary)
             }
         }
     }

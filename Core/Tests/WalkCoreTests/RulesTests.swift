@@ -68,6 +68,32 @@ final class RulesTests: XCTestCase {
         let t = at(2026, 12, 8, 20, 30)
         XCTAssertFalse(ReturnRule.ticks(openedAt: t, returnedAt: t.addingTimeInterval(1)))
         XCTAssertTrue(ReturnRule.ticks(openedAt: t, returnedAt: t.addingTimeInterval(20)))
+        // A system question over the app is not a visit; neither is coming back the next morning.
+        XCTAssertFalse(ReturnRule.ticks(openedAt: t, returnedAt: t.addingTimeInterval(20), wentAway: false))
+        XCTAssertFalse(ReturnRule.ticks(openedAt: t, returnedAt: t.addingTimeInterval(9 * 3600)))
+    }
+
+    func testAStepTwiceInAListIsWalkedOnce() {
+        var data = WalkData.examples()
+        data.lists[0].stepIDs = ["step_habits", "step_tasks", "step_habits"]
+        var run = Run.start(list: data.lists[0], in: data, day: "2026-12-08", part: .evening)
+        XCTAssertEqual(run.record.results.map(\.stepID), ["step_habits", "step_tasks"])
+        XCTAssertEqual(run.selfTickWhileNothingOpen { _ in true }.count, 2)      // ends, never loops
+        XCTAssertTrue(run.isFinished)
+    }
+
+    func testAWalkUnderWayKeepsItsSlotForAnHour() {
+        var data = WalkData.examples()
+        var run = Run.start(list: data.list("list_workeve")!, in: data, day: "2026-12-08", part: .evening, now: at(2026, 12, 9, 2, 50))
+        run.tick("step_habits", now: at(2026, 12, 9, 2, 58))
+        data.runs = [run.record]
+        // 03:01: the clock says Wednesday morning, the walk-through is still on screen.
+        XCTAssertEqual(WeekClock.shown(at(2026, 12, 9, 3, 1), data: data, calendar: cal).slot, Slot(2, .evening))
+        XCTAssertEqual(WeekClock.shown(at(2026, 12, 9, 3, 1), data: data, calendar: cal).day, "2026-12-08")
+        // An hour after the last touch it lets go.
+        XCTAssertEqual(WeekClock.shown(at(2026, 12, 9, 4, 0), data: data, calendar: cal).slot, Slot(3, .morning))
+        XCTAssertEqual(WeekClock.previous(day: "2026-12-14", slot: Slot(1, .morning), calendar: cal).slot, Slot(7, .evening))
+        XCTAssertEqual(WeekClock.previous(day: "2026-12-14", slot: Slot(1, .morning), calendar: cal).day, "2026-12-13")
     }
 
     func testMonthMarks() {

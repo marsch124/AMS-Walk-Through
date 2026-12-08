@@ -120,7 +120,7 @@ public enum TileCatalog {
         TileEntry(key: "calendar", name: "Calendar", app: "calendar", symbol: "calendar", hex: "E0453A", source: .phone),
         TileEntry(key: "tasks", name: "Tasks", app: "paragon", symbol: "list.bullet.rectangle.fill", hex: "E8604C", source: .app),
         TileEntry(key: "habits", name: "Habits", app: "tracking", symbol: "checkmark.circle.fill", hex: "7A5AF8", source: .app),
-        TileEntry(key: "sleep", name: "Sleep", app: "morning", symbol: "moon.stars.fill", hex: "4B3F8F", source: .phone),
+        TileEntry(key: "sleep", name: "Sleep", app: "morning", symbol: "bed.double.fill", hex: "4B3F8F", source: .phone),
         TileEntry(key: "training", name: "Training", app: "triathlon", symbol: "figure.run", hex: "F0792A", source: .app),
         TileEntry(key: "weather", name: "Weather", app: "weather", symbol: "cloud.sun.fill", hex: "4A9BE8", source: .phone),
         TileEntry(key: "packtrack", name: "PackTrack", app: "packtrack", symbol: "shippingbox.fill", hex: "A0673A", source: .web),

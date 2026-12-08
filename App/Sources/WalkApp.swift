@@ -61,7 +61,11 @@ struct RootView: View {
         }
         .tint(tab == "board" ? Theme.board : tab == "plan" ? Theme.plan : tab == "history" ? Theme.history : Theme.today)
         .sheet(isPresented: $showSettings) { SettingsScreen() }
-        .onChange(of: phase) { _, new in if new == .active { walk.cameBack() } }
+        .onChange(of: phase) { _, new in
+            if new == .active { walk.cameBack() } else if new == .background { walk.wentAway() }
+        }
+        // Any change to the plan, a list or a walk-through (also one arriving from the other device) renews the reminders.
+        .onChange(of: store.data) { _, new in ReminderCenter.replan(new) }
         .onAppear { walk.cameBack() }
         .onOpenURL { url in if let t = walk.handle(url) { tab = t } }
     }

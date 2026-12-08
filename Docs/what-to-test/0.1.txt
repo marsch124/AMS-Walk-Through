@@ -1,0 +1,46 @@
+First version of Walk Through: it takes you through your other apps, one by one, every morning and every evening.
+
+ON THE IPHONE
+
+1. Open the app. Tap "Start with examples".
+2. It says "Tuesday evening" or whatever place it is now. Tap Start. Each step is one big card.
+3. Tap the big button ("Open PARAGON" and so on). The other app opens. Come back after a few seconds. The step ticks itself. If you come back within 3 seconds, it does not tick.
+4. Tap "Not done" in the green strip above the card. The tick is taken back and the step stays open.
+5. Tap Skip (left on the card) to pass a step over. Done (right) ticks it without opening the app.
+6. Finish the list. You see "Done for tonight". Tap "Not done" next to a step to open it again. "Start over" begins again.
+7. Another day: tap "Short version" on the start card. Only the star steps are walked.
+8. Open the Board. Tap a tile: its app opens. Touch and hold a tile, then drag it somewhere else. Tap "Tiles" to choose which tiles show (an eye = shown). Then Save.
+9. Open Plan. Tap a place in the week grid (for example Tuesday evening). Pick a list, set the time (mornings 03:00 to 14:59, evenings 15:00 to 23:59), switch "Remind me" on or off. Save.
+10. In Plan tap a list. Drag a step up or down. Tap "Add steps", add one. Save. "New list" is only a draft until you press Save.
+11. In Plan open the Step library. Tap "New step". Pick an app, a page, words, minutes. Save. Use it in a list. Change a step used in two lists: it asks "Change it everywhere" or "Save as a new step".
+12. Tap the gear. Switch on reminders and say yes. Allow Calendar, Sleep and Weather. Look at the Board again: those three tiles show figures.
+13. After a few days, open History. Each morning and evening is one small mark. Tap a day to see its steps. Below the month: the steps skipped most.
+14. In Settings tap "How it works" and "What's new".
+
+ON THE IPAD
+
+The iPad is for planning.
+
+1. Open Plan. You see three columns: the week and lists, the open list, the step library.
+2. Tap a list on the left. Drag a step from the library into it, or tap the plus. Drag steps in the list to change the order. Save.
+3. Make a change in a list, then tap another list without saving. The app asks Save, Discard changes or Keep editing.
+4. Tap a place in the week grid, pick a list, set the time. Save.
+5. Open Today. During a walk-through the big card stands beside the list of all steps.
+6. Look at the Board: the tiles fill the wide screen.
+
+NOT IN THIS VERSION YET
+
+- Only Calendar, Sleep and Weather show figures. The other tiles show their name and "Open".
+- PackTrack and CountDown open, but their figures cannot be read.
+- Tracking and Ferment Log have no link yet, so their steps cannot open the app.
+- "Start after Magic Morning" needs a small change in Magic Morning first.
+- No Home Screen widget and no Lock Screen card.
+- How it works has no pictures yet, only short lines and the list of signs.
+- If iPhone and iPad both change the week plan (which list sits where, the times) before they sync, the later change wins.
+
+TRIED ONLY IN THE SIMULATOR - PLEASE TRY ON A REAL DEVICE
+
+- Opening the other apps and coming back (the ticking by itself after you return)
+- The reminders arriving at their time
+- iCloud between iPhone and iPad (a change on one shows up on the other; the "Start without waiting" button)
+- The three permissions: Calendar, Apple Health (Sleep) and Location (Weather), and that the tiles then show real figures

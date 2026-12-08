@@ -55,12 +55,15 @@ struct BoardScreen: View {
             }
             .padding(Theme.edge)
         }
+        // A tile let go beside the tiles ends the drag too, so nothing stays faded and the order is kept.
+        .onDrop(of: [UTType.text], isTargeted: nil) { _ in saveOrder(); return true }
+        .onDisappear { saveOrder() }
         .background(Theme.page(scheme))
         .accessibilityIdentifier("board-screen")
         .onAppear { order = store.data.board.tiles }
         .onChange(of: store.data.board.tiles) { _, new in if dragging == nil { order = new } }
         .sheet(isPresented: $choosing) { TileChooser(chosen: store.data.board.tiles) { new in store.setBoard { $0.tiles = new }; order = new } }
-        .task { await tiles.refresh(part: walk.now.slot.part) }
+        .task { await tiles.refresh(part: walk.now.slot.part, day: walk.now.day) }
     }
 
     private func saveOrder() {
@@ -137,7 +140,7 @@ private struct TileChooser: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Label(on ? "Shown" : "Show", systemImage: on ? "checkmark.circle.fill" : "plus.circle")
+                Label(on ? "Shown" : "Show", systemImage: on ? "eye.fill" : "eye.slash")
                     .font(.footnote.weight(.bold)).foregroundStyle(Theme.ink(on ? Theme.board : Theme.plan, scheme))
             }
         }

@@ -12,6 +12,8 @@ struct TodayScreen: View {
     var goToPlan: () -> Void
     var openSettings: () -> Void
     @State private var asksStartOver = false
+    /// Counts up twice a minute so a page left open follows the clock (morning → evening at 15:00).
+    @State private var beat = 0
 
     private var now: (day: String, slot: Slot) { walk.now }
     private var isEmpty: Bool { store.data.liveSteps.isEmpty && store.data.liveLists.isEmpty }
@@ -19,8 +21,20 @@ struct TodayScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: Theme.gap) {
+                let _ = beat
                 header
                 if let note = store.storageNotice { NoticeStrip(text: note, colour: Theme.settings) }
+                if store.fileState == .looking {
+                    Button("Start without waiting") { store.startWithoutWaiting() }
+                        .buttonStyle(.bordered).tint(Theme.settings).controlSize(.small)
+                        .accessibilityIdentifier("today-start-without-waiting")
+                }
+                if store.fileState == .damaged {
+                    Button("Carry on with this device") { store.keepThisDevice() }
+                        .buttonStyle(.bordered).tint(Theme.settings).controlSize(.small)
+                        .accessibilityIdentifier("today-keep-this-device")
+                }
+                if let p = store.saveProblem { NoticeStrip(text: "Not saved: \(p)", colour: Theme.warn).accessibilityIdentifier("today-save-problem") }
                 if let p = walk.problem { NoticeStrip(text: p, colour: Theme.warn).accessibilityIdentifier("today-problem") }
                 if isEmpty { welcome }
                 else if let run = walk.run { if run.isFinished { finished(run) } else { running(run) } }
@@ -33,6 +47,7 @@ struct TodayScreen: View {
         }
         .background(Theme.page(scheme))
         .accessibilityIdentifier("today-screen")
+        .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in beat += 1 }
         .confirmationDialog("Start this walk-through over?", isPresented: $asksStartOver, titleVisibility: .visible) {
             Button("Start over", role: .destructive) { walk.startOver() }
             Button("Keep going", role: .cancel) {}
@@ -58,8 +73,10 @@ struct TodayScreen: View {
             }
             Text("One press takes you through your apps, one by one, every morning and every evening.")
             Text("Start with example lists and change them, or build your own from nothing.").foregroundStyle(.secondary)
-            Button("Start with examples") { store.update { $0 = WalkData.merged($0, WalkData.examples()) } }
+            // The examples carry the oldest possible stamps: anything already changed on another device wins over them.
+            Button("Start with examples") { store.update { $0 = WalkData.merged($0, WalkData.examples(now: Date(timeIntervalSince1970: 1))) } }
                 .buttonStyle(MainButtonStyle(colour: Theme.today)).accessibilityIdentifier("welcome-examples")
+                .disabled(store.fileState != .ready).opacity(store.fileState != .ready ? 0.5 : 1)
             Button("Start empty") { goToPlan() }
                 .buttonStyle(MainButtonStyle(colour: Theme.plan)).accessibilityIdentifier("welcome-empty")
         }
@@ -182,7 +199,7 @@ struct TodayScreen: View {
                     .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }.accessibilityIdentifier("run-open")
             HStack {
-                Button { walk.skip(r) } label: { Label("Skip", systemImage: "forward.fill") }.accessibilityIdentifier("run-skip")
+                Button { walk.skip(r) } label: { Label("Skip", systemImage: "arrow.right.circle.fill") }.accessibilityIdentifier("run-skip")
                 Spacer()
                 if hasLink { Button { walk.done(r) } label: { Label("Done", systemImage: "checkmark") }.accessibilityIdentifier("run-done") }
             }
