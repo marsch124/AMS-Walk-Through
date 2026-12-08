@@ -13,8 +13,8 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
     # The version lives here only; the Info.plist reads it from these two.
-    MARKETING_VERSION: "0.4"
-    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "0.4.1"
+    CURRENT_PROJECT_VERSION: "5"
 packages:
   WalkCore:
     path: Core
@@ -74,7 +74,7 @@ targets:
             CFBundleURLSchemes: [amswalk]
             CFBundleTypeRole: Viewer
         # "Test all links" (0.2) asks whether these apps are on the device.
-        LSApplicationQueriesSchemes: [amspara, amstracking, amsmorning, amsfinancialsteward, calshow, x-fantastical, x-fantastical3, gcm-ciq, amsworkoutsync, weather, amshealth, amssubscriptions, amsreading, seedboard, big12s, amsworkouts, amsshopping, amspacking, amswatchlater, amsapnea, amsdivelog, x-apple-health]
+        LSApplicationQueriesSchemes: [amspara, amstracking, amsmorning, amsfinancialsteward, calshow, x-fantastical, x-fantastical3, gcm-ciq, amsworkoutsync, weather, amshealth, amssubscriptions, amsreading, seedboard, big12s, amsworkouts, amsshopping, amspacking, amswatchlater, amsapnea, amsdivelog, amsinstructions, x-apple-health]
         UIApplicationSupportsIndirectInputEvents: true
         UILaunchScreen:
           UIColorName: ""

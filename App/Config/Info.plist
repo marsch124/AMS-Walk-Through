@@ -60,6 +60,7 @@
 		<string>amswatchlater</string>
 		<string>amsapnea</string>
 		<string>amsdivelog</string>
+		<string>amsinstructions</string>
 		<string>x-apple-health</string>
 	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>

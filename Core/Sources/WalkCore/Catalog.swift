@@ -72,6 +72,8 @@ public enum AppCatalog {
                  links: [AppLink("Today", AppCatalog.fantasticalToday), AppLink("Tomorrow", AppCatalog.fantasticalTomorrow)], tile: "calendar"),
         AppEntry(key: "garmin", name: "Garmin Connect", symbol: "applewatch.radiowaves.left.and.right", hex: "1E3A5F",
                  links: [AppLink("Open", AppCatalog.garminOpen)], tile: "sleep"),
+        AppEntry(key: "instructions", name: "Instructions", symbol: "number.square.fill", hex: "E6007A",
+                 links: [AppLink("Open", AppCatalog.instructionsOpen)], tile: ""),
         AppEntry(key: "applehealth", name: "Apple Health", symbol: "heart.fill", hex: "E0356B",
                  links: [AppLink("Open", "x-apple-health://")], tile: ""),
     ]
@@ -94,6 +96,8 @@ public enum AppCatalog {
     public static let fantasticalToday = "x-fantastical3://show?date=today"
     /// Garmin Connect's link (0.4): opening it lets the watch's night reach Apple Health.
     public static let garminOpen = "gcm-ciq://"
+    /// AMS Instructions' link (0.4.1): the app got its own address in its build of 8 Dec 2026.
+    public static let instructionsOpen = "amsinstructions://"
     public static let fantasticalTomorrow = "x-fantastical3://show?date=tomorrow"
     /// "Calendar steps open: Fantastical" (0.4, Settings): an Apple Calendar address becomes Fantastical on today —
     /// in the evening on tomorrow (an evening calendar step looks at tomorrow). Any other address stays as it is.

@@ -1,0 +1,10 @@
+Version 0.4.1 of Walk Through: Instructions is a new app a step can open.
+
+ON THE IPHONE
+
+1. First update AMS Instructions from TestFlight too (its build of 8 Dec 2026 or later). Older builds do not answer the link.
+2. Plan: open a list, add or edit a step, and pick "Instructions" in the app grid. It shows the pink app icon with the white #.
+3. Start the walk-through and press Open on that step: AMS Instructions opens. Come back with the back arrow top left.
+4. Settings > Test all links: the Instructions line opens the app.
+5. Settings > What's new: the entry 0.4.1 is on top.
+

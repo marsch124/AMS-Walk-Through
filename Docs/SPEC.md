@@ -1,6 +1,6 @@
-# AMS Walk Through — specification, version 0.4 (build 4, 8 Dec 2026)
+# AMS Walk Through — specification, version 0.4.1 (build 5, 8 Dec 2026)
 
-This document describes the code as it is in version 0.4. Sections 1 to 15 are the 0.1 text; section 16 lists what 0.2 adds or changes; section 17 lists what 0.4 adds or changes (0.3 added only the Board tile menu, 6.2). A later section wins wherever it differs from an earlier one. Where the code and another part contradict each other, both are described and the clash is listed at the end under "Found while writing". Nothing real ever goes into this repository: every example, test and picture uses invented values.
+This document describes the code as it is in version 0.4.1. Sections 1 to 15 are the 0.1 text; section 16 lists what 0.2 adds or changes; section 17 lists what 0.4 adds or changes (0.3 added only the Board tile menu, 6.2); section 18 lists 0.4.1. A later section wins wherever it differs from an earlier one. Where the code and another part contradict each other, both are described and the clash is listed at the end under "Found while writing". Nothing real ever goes into this repository: every example, test and picture uses invented values.
 
 ## 1. What the app is for
 
@@ -465,7 +465,7 @@ A tile's small picture is one of: none; a bar (0 to 1); a row of up to 10 dots (
 
 ## 9. App catalog
 
-22 apps. A step picks one app; the first link is "the usual one" (used when a step is made, and by a Board tile). Colours are hex without #; the night look is made from the day colour on screen.
+22 apps in 0.1; 25 since 0.4.1 (Fantastical and Garmin Connect in 17, Instructions in 18). A step picks one app; the first link is "the usual one" (used when a step is made, and by a Board tile). Colours are hex without #; the night look is made from the day colour on screen.
 
 | Key | Name | Colour | Symbol | Default tile | Links (name: address) |
 |---|---|---|---|---|---|
@@ -747,3 +747,11 @@ Changes from the owner's field test of 0.2 (design "B"). 0.3 added only the Boar
 
 ### 17.11 Version
 - `project.yml`: MARKETING_VERSION 0.4, CURRENT_PROJECT_VERSION 4. What's new has an entry "0.4" (6.7). The saved file stays format 2 (16.9).
+
+## 18. 0.4.1 additions (build 5, 8 Dec 2026)
+- New catalog app `instructions` "Instructions", colour `E6007A` (pink, like its app icon), symbol `number.square.fill`, default tile none, one link Open: `amsinstructions://` (`AppCatalog.instructionsOpen`). It sits before Apple Health, so the catalog has 25 apps.
+- AMS Instructions got the scheme `amsinstructions` in its build of 8 Dec 2026 (Info.plist CFBundleURLTypes, `onOpenURL` in the app). Plain open only: the app shows where it was; there are no page addresses yet. An older Instructions build does not answer the link.
+- `project.yml`: `amsinstructions` added to `LSApplicationQueriesSchemes` (before `x-apple-health`).
+- Real app icon `App/Resources/AppIcons/appicon-instructions.png`, 180 × 180, scaled from the Instructions app icon (white # on pink).
+- Test: `Rules04Tests.testInstructionsCanBeOpened` (link, name, not teal, unique colours, 25 apps).
+- `project.yml`: MARKETING_VERSION 0.4.1, CURRENT_PROJECT_VERSION 5. What's new has an entry "0.4.1". The saved file stays format 2.

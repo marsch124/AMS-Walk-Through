@@ -53,4 +53,14 @@ final class Rules04Tests: XCTestCase {
         // One colour per app (sign rule) still holds with the two new apps.
         XCTAssertEqual(Set(AppCatalog.all.map(\.hex)).count, AppCatalog.all.count)
     }
+
+    func testInstructionsCanBeOpened() {
+        // 0.4.1: AMS Instructions answers to amsinstructions:// — one app, its own colour, not teal.
+        let entry = AppCatalog.entry("instructions")
+        XCTAssertEqual(entry?.links.first?.url, "amsinstructions://")
+        XCTAssertEqual(entry?.name, "Instructions")
+        XCTAssertNotEqual(entry?.hex, "008080")
+        XCTAssertEqual(Set(AppCatalog.all.map(\.hex)).count, AppCatalog.all.count)
+        XCTAssertEqual(AppCatalog.all.count, 25)
+    }
 }

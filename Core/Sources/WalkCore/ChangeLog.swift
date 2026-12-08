@@ -13,6 +13,13 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.4.1", date: "8 Dec 2026", new: [
+            "A new app a step can open: Instructions (your AMS Instructions app). Pick \"Instructions\" in a step's app grid; the step opens the app with its pink app icon.",
+        ], changed: [
+            "The app grid in a step now has 25 apps. Before, it had 24.",
+        ], fixed: [
+            "Instructions could not be opened from a step, because it had no link. It has one now (it needs Instructions from 8 Dec 2026 or later).",
+        ]),
         ChangeEntry(version: "0.4", date: "8 Dec 2026", new: [
             "Plan is new. On top is \"Week\": all 7 days at a glance. Each day is a row with its morning walk-through (a yellow chip with the list name and the time) and its evening walk-through (a lilac chip). An empty place shows a dashed \"+ Add\". Tap a chip to pick its list and its time.",
             "Below the week: \"Your lists, and when they run\". Every list card shows its name, its time, its steps and its minutes, and the seven day letters M T W T F S S.",
