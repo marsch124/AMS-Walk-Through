@@ -75,7 +75,8 @@ struct WeekGridView: View {
             Image(systemName: slot.part.symbol).font(.caption).foregroundStyle(Theme.ink(c, scheme))
             VStack(alignment: .leading, spacing: 0) {
                 Text(list.name.isEmpty ? "Untitled list" : list.name)
-                    .font(.caption.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                    .font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                    .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
                 if reminds {
                     Text(Words.clock(store.data.week.time(slot))).font(.caption2).foregroundStyle(.secondary)
                 } else {
@@ -84,7 +85,7 @@ struct WeekGridView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 6).padding(.vertical, 2)
         .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
         .background(Theme.wash(c, scheme), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)

@@ -136,7 +136,7 @@ private struct TileChooser: View {
                 IconBadge(symbol: t.symbol, colour: t.colour, size: 32)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(t.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                    Text(t.source == .phone ? "figures from this iPhone" : t.source == .web ? "web app \u{00B7} opens only" : "opens the app \u{00B7} figures come later")
+                    Text(t.source == .phone ? "figures from this \(Device.name)" : t.source == .web ? "web app \u{00B7} opens only" : "opens the app \u{00B7} figures come later")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()

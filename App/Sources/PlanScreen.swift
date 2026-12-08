@@ -152,17 +152,28 @@ struct PlanScreen: View {
         let c = ListPalette.colour(l.id)
         let places = store.data.week.lists.values.filter { $0 == l.id }.count
         let picked = sizeClass == .regular && selected == l.id
+        let name = Text(l.name.isEmpty ? "Untitled list" : l.name)
+            .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+        let size = Text("\(Words.steps(store.data.steps(of: l).count)) · about \(store.data.minutes(of: l)) min")
+            .font(.footnote).foregroundStyle(.secondary)
+        let used = Text(places == 0 ? "not used" : (places == 1 ? "1 place" : "\(places) places"))
+            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
         return HStack(spacing: 8) {
             IconBadge(symbol: l.part.symbol, colour: c)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(l.name.isEmpty ? "Untitled list" : l.name)
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
-                Text("\(Words.steps(store.data.steps(of: l).count)) · about \(store.data.minutes(of: l)) min")
-                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            // Wide enough: everything on one line each. Too narrow (the iPad's left column): the places go under.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 0) { name.lineLimit(1).fixedSize(); size.lineLimit(1).fixedSize() }
+                    Spacer(minLength: 4)
+                    used
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    name.lineLimit(2)
+                    size.lineLimit(1).minimumScaleFactor(0.85)
+                    used
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: 4)
-            Text(places == 0 ? "not used" : (places == 1 ? "1 place" : "\(places) places"))
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .padding(6)
         .background(Theme.wash(c, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))

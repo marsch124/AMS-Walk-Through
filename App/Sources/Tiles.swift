@@ -183,9 +183,15 @@ struct TileGraphicView: View {
                 }
             }.frame(height: 9)
         case .dots(let total, let filled):
-            HStack(spacing: 4) {
-                ForEach(0..<max(0, min(total, 10)), id: \.self) { i in Circle().fill(i < filled ? colour : track).frame(width: 9, height: 9) }
-            }.frame(maxWidth: .infinity, alignment: .leading)
+            // The dots shrink to fit: seven dots once ran out of a narrow card.
+            let n = max(0, min(total, 10))
+            GeometryReader { g in
+                let gap: CGFloat = n > 5 ? 3 : 4
+                let d = n > 0 ? max(3, min(9, (g.size.width - gap * CGFloat(n - 1)) / CGFloat(n))) : 9
+                HStack(spacing: gap) {
+                    ForEach(0..<n, id: \.self) { i in Circle().fill(i < filled ? colour : track).frame(width: d, height: d) }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }.frame(height: 9)
         case .spark(let values):
             GeometryReader { g in
                 let lo = values.min() ?? 0, hi = values.max() ?? 1, span = max(0.0001, hi - lo)

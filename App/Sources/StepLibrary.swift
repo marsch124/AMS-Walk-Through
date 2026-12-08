@@ -11,24 +11,49 @@ struct PlanStepRow: View {
     var body: some View {
         HStack(spacing: 8) {
             IconBadge(symbol: step.shownSymbol, colour: step.shownColour)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(step.title.isEmpty ? "Untitled step" : step.title)
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
-                if !step.line.isEmpty {
-                    Text(step.line).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            // Wide enough: star and minutes on the right. Too narrow (the iPad's columns): they go under the
+            // words and the words may take two lines, so two steps never read the same cut-off name.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        titleText.lineLimit(1).fixedSize()
+                        if !step.line.isEmpty { lineText.lineLimit(1).fixedSize() }
+                        if usedIn != nil { usedText }
+                    }
+                    Spacer(minLength: 4)
+                    star
+                    minutesText
                 }
-                if let usedIn {
-                    Text(usedIn == 0 ? "in no list" : (usedIn == 1 ? "in 1 list" : "in \(usedIn) lists"))
-                        .font(.caption2).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 0) {
+                    titleText.lineLimit(2)
+                    if !step.line.isEmpty { lineText.lineLimit(2) }
+                    HStack(spacing: 4) {
+                        star
+                        minutesText
+                        if usedIn != nil { Text("\u{00B7}").font(.caption2).foregroundStyle(.secondary); usedText }
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: 4)
-            if step.must {
-                Image(systemName: "star.fill").font(.caption)
-                    .foregroundStyle(Theme.ink(Theme.plan, scheme))
-                    .accessibilityLabel("Must step")
-            }
-            Text("\(step.minutes) min").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var titleText: some View {
+        Text(step.title.isEmpty ? "Untitled step" : step.title)
+            .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+    }
+    private var lineText: some View { Text(step.line).font(.footnote).foregroundStyle(.secondary) }
+    private var usedText: some View {
+        let n = usedIn ?? 0
+        return Text(n == 0 ? "in no list" : (n == 1 ? "in 1 list" : "in \(n) lists"))
+            .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+    }
+    private var minutesText: some View { Text("\(step.minutes) min").font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+    @ViewBuilder private var star: some View {
+        if step.must {
+            Image(systemName: "star.fill").font(.caption)
+                .foregroundStyle(Theme.ink(Theme.plan, scheme))
+                .accessibilityLabel("Must step")
         }
     }
 }

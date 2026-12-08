@@ -60,7 +60,7 @@ struct RootView: View {
             Tab("History", systemImage: "circle.grid.3x3.fill", value: "history") { HistoryScreen() }
         }
         .tint(tab == "board" ? Theme.board : tab == "plan" ? Theme.plan : tab == "history" ? Theme.history : Theme.today)
-        .sheet(isPresented: $showSettings) { SettingsScreen() }
+        .sheet(isPresented: $showSettings) { SettingsScreen().presentationSizing(.page) }
         .onChange(of: phase) { _, new in
             if new == .active { walk.cameBack() } else if new == .background { walk.wentAway() }
         }

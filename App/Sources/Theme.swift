@@ -40,6 +40,11 @@ enum Theme {
     static func ink(_ c: Color, _ scheme: ColorScheme) -> Color { scheme == .dark ? c.mix(with: .white, by: 0.45) : c }
 }
 
+/// "iPad" on an iPad, "iPhone" on an iPhone — for every sentence that names the thing in the hand.
+enum Device {
+    @MainActor static var name: String { UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone" }
+}
+
 /// A large symbol in a full-colour rounded square — the start of every row and field.
 struct IconBadge: View {
     var symbol: String

@@ -73,7 +73,7 @@ struct ListEditor: View {
                     }
                     .onMove { draft.stepIDs.move(fromOffsets: $0, toOffset: $1) }
                 } header: {
-                    PartHeading(text: "Steps · touch and hold to move", colour: Theme.plan).lineLimit(1)
+                    PartHeading(text: "Steps · touch and hold to move", colour: Theme.plan).lineLimit(2)
                 }
             }
             .listStyle(.plain)
@@ -178,8 +178,10 @@ struct ListEditor: View {
     private var dropStrip: some View {
         HStack(spacing: 6) {
             Image(systemName: "arrow.down.to.line").foregroundStyle(Theme.ink(Theme.plan, scheme))
-            Text("Drop a step here, or tap + in the library").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            Text("Drop a step here, or tap + in the library").font(.footnote).foregroundStyle(.secondary)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
+        .padding(.horizontal, 6).padding(.vertical, 4)
         .frame(maxWidth: .infinity, minHeight: 36)
         .background(Theme.wash(Theme.plan, scheme).opacity(dropping ? 2 : 1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -201,16 +203,28 @@ struct ListEditor: View {
                     .buttonStyle(MainButtonStyle(colour: Theme.plan))
                     .accessibilityIdentifier("list-add-steps")
             }
-            HStack(spacing: Theme.gap) {
-                Button { duplicate() } label: { Label(hasChanges ? "Duplicate list (save first)" : "Duplicate list", systemImage: "plus.square.on.square") }
-                    .disabled(hasChanges)
-                    .buttonStyle(MainButtonStyle(colour: Theme.settings))
-                    .accessibilityIdentifier("list-duplicate")
-                Button { confirmRemove = true } label: { Label("Remove list", systemImage: "minus.circle") }
-                    .buttonStyle(MainButtonStyle(colour: Theme.warn))
-                    .accessibilityIdentifier("list-remove")
+            // Side by side when both fit on one line each; one under the other when not (the iPad's middle column).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.gap) { duplicateButton; removeButton }
+                VStack(spacing: Theme.gap) { duplicateButton; removeButton }
             }
         }
+    }
+
+    private var duplicateButton: some View {
+        Button { duplicate() } label: {
+            Label(hasChanges ? "Duplicate list (save first)" : "Duplicate list", systemImage: "plus.square.on.square")
+                .lineLimit(1).fixedSize()
+        }
+        .disabled(hasChanges)
+        .buttonStyle(MainButtonStyle(colour: Theme.settings))
+        .accessibilityIdentifier("list-duplicate")
+    }
+
+    private var removeButton: some View {
+        Button { confirmRemove = true } label: { Label("Remove list", systemImage: "minus.circle").lineLimit(1).fixedSize() }
+            .buttonStyle(MainButtonStyle(colour: Theme.warn))
+            .accessibilityIdentifier("list-remove")
     }
 
     // MARK: actions

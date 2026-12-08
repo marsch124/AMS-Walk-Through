@@ -120,7 +120,7 @@ The app also reads the file again whenever another device changes it (file watch
 | The shared file is damaged (cannot be decoded) | Its bytes are parked untouched as `Could not be read <fingerprint>.json` in Safety copies (once per content). State "damaged". Notice: "The shared file could not be read. It is kept untouched under Safety copies. What you change is saved on this device until you restore a copy." Today shows a button "Carry on with this device" (only in this state): the device then goes on with what it holds and writes it. Restoring a copy is the other way out. |
 | The file was damaged since this device last read it, at the time of a write | Its bytes are parked first, then this device (which holds everything from its last good read) writes. |
 | The file is from a newer version of the app | No change is accepted (`update` does nothing), nothing is written, no safety copy or restore is made. Notice: "A newer version of the app saved your data. Update this device first." |
-| iCloud Drive is off for the app (the file is not in "Mobile Documents") | Works on this device only. Notice: "Saved on this device only: iCloud Drive is not on for the app." Settings: "On this iPhone only — iCloud is off". When it is on again, the device's own file is merged into the shared file and the old file is kept in Safety copies as `Saved without iCloud <moment>.json`. |
+| iCloud Drive is off for the app (the file is not in "Mobile Documents") | Works on this device only. Notice: "Saved on this device only: iCloud Drive is not on for the app." Settings: "On this iPhone only — iCloud is off" (on an iPad every such sentence says "iPad"). When it is on again, the device's own file is merged into the shared file and the old file is kept in Safety copies as `Saved without iCloud <moment>.json`. |
 | The Apple account of iCloud changed since the last start | The old local copies are renamed `From another iCloud account <moment> <name>` and are NOT merged into the new account's data. Notice: "This device changed iCloud account. What it held for the previous account is set aside and was not moved over." |
 | iCloud has a newer version not yet on the device | Writing waits: the download is started, "Changes are waiting to be sent to iCloud." is shown, retried every 20 seconds. |
 | The file is there but not readable at write time | Same waiting; the change is stored on this device. |
@@ -222,7 +222,7 @@ The week grid used for the check is the one that is current now, not the one of 
 ## 5. Navigation and look in general
 
 - Four tabs, in this order: **Today** (`figure.walk`, violet), **Board** (`square.grid.3x3.fill`, amber), **Plan** (`calendar.day.timeline.left`, indigo), **History** (`circle.grid.3x3.fill`, raspberry). The tab tint follows the tab.
-- A gear (blue circle, 34 x 34, id `settings-button`) on Today and on the Board opens **Settings** as a sheet. There is no gear on Plan or History.
+- A gear (blue circle, 34 x 34, id `settings-button`) on Today and on the Board opens **Settings** as a sheet (on iPad a full page-size sheet, so the guide and its pictures have room). There is no gear on Plan or History.
 - Links from other apps: section 10.
 - Launch arguments: section 11.
 - iPad: Today, Board and Plan use the wide layout (horizontal size class "regular"); History and Settings are centred at most 640 wide.
@@ -330,13 +330,13 @@ Today's step rows (`StepRow`): a large badge in the step's colour with a tick ba
 - Hint line (`board-hint`): "Tap a tile to open its app. Touch and hold a tile, then drag it to another place."
 - The tiles are read again when the Board appears.
 
-**Tiles chooser** (sheet, id of rows `tiles-row-<key>`): a list "On the Board" (footer "Touch and hold a row, then drag it up or down.") and, when any are hidden, "Not shown". Each row: 32 pt badge, name, a grey line — "figures from this iPhone" (Calendar, Sleep, Weather), "web app · opens only" (PackTrack, CountDown), "opens the app · figures come later" (all others) — and "Shown" (eye, amber) or "Show" (crossed-out eye, indigo). A tap toggles the row (a tile that is switched on again goes to the end). **Cancel** (`tiles-cancel`) throws the change away; **Save** (`tiles-save`) saves the set and the order.
+**Tiles chooser** (sheet, id of rows `tiles-row-<key>`): a list "On the Board" (footer "Touch and hold a row, then drag it up or down.") and, when any are hidden, "Not shown". Each row: 32 pt badge, name, a grey line — "figures from this iPhone" ("…this iPad" on an iPad; Calendar, Sleep, Weather), "web app · opens only" (PackTrack, CountDown), "opens the app · figures come later" (all others) — and "Shown" (eye, amber) or "Show" (crossed-out eye, indigo). A tap toggles the row (a tile that is switched on again goes to the end). **Cancel** (`tiles-cancel`) throws the change away; **Save** (`tiles-save`) saves the set and the order.
 
 ### 6.3 Plan
 
 **iPhone** (`plan-screen`): a navigation stack titled "Plan" with three blocks in a scroll: **Week**, **Lists** (with **New list**, `plan-new-list`), and the **Step library** row (`plan-library`, with the number of steps). The library opens as a page; a list opens the list editor as a full page over Plan (full-screen cover) with Cancel and Save.
 
-**iPad**: three columns side by side — left 34 percent (Week and Lists), middle (the open list, or "Pick a list on the left, or make a new one."), right 32 percent (the step library, always showing its heading "Step library"). A list row selects the list (outlined in its colour). The library's plus buttons add to the open list; with no list open, the plus buttons do nothing (and no plus shows as a tick).
+**iPad**: three columns side by side — left 34 percent (Week and Lists), middle (the open list, or "Pick a list on the left, or make a new one."), right 32 percent (the step library, always showing its heading "Step library"). A list row selects the list (outlined in its colour). The library's plus buttons add to the open list; with no list open, the plus buttons do nothing (and no plus shows as a tick). Rows adapt to the column: when a step row or a list row is too narrow for its words on one line, the star, minutes and "in N lists" (or the places) go under the words and the name may take two lines; in the week grid a list name may take two lines; in the list editor "Duplicate list" and "Remove list" stand one under the other when they do not fit side by side.
 
 **Week grid** — 7 rows (Mon ... Sun), each with a morning cell and an evening cell (`week-cell-<slot>`). A filled cell: the part's symbol, the list name, and the reminder time (HH:MM) or a slashed bell when the reminder is off; coloured with the list's palette colour; outlined stronger when it is the open list (iPad). An empty cell: dashed outline, the part symbol and a plus. A tap opens the place sheet. Spoken: "<place>, <list>" or "<place>, empty".
 
@@ -391,7 +391,7 @@ Five cards (at most 640 wide):
 
 ### 6.6 How it works (`guide-screen`)
 
-A page of cards, one for each part, with the sentence "The app in a minute. Each part has a picture of the real screen and a few short lines." Each card: a 36 pt badge, the heading in the part's colour, the picture (day or night file; a tap, `guide-picture-<part>`, shows it bigger in a sheet with its numbered circles and lines and a Done button), "Tap the picture to see it bigger.", then 2 to 5 one-sentence lines (a line with a number starts with the same numbered circle as on the picture). A part with no picture file shows no picture and no gap. In 0.1 no picture file exists yet, so none is shown. The card id is `guide-part-<part>`.
+A page of cards, one for each part, with the sentence "The app in a minute. Each part has a picture of the real screen and a few short lines." Each card: a 36 pt badge, the heading in the part's colour, the picture (day or night file; a tap, `guide-picture-<part>`, shows it bigger in a sheet with its numbered circles and lines and a Done button), "Tap the picture to see it bigger.", then 2 to 5 one-sentence lines (a line with a number starts with the same numbered circle as on the picture). A part with no picture file shows no picture and no gap. In 0.1 the 7 pictures exist as `App/Resources/Guide/guide-<part>-day.png` and `-night.png` (real screens with invented data, all 1206 x 2622 pixels, day and night alike) and show with numbered circles. A line with a number matches the circle with that number; lines about something not on the picture have no number. The card id is `guide-part-<part>`.
 
 Parts, in order (id, title, colour; picture name): `run` A walk-through (violet; guide-run); `today` Today (violet; guide-today); `board` The Board (amber; guide-board); `week` The week grid (indigo; guide-week); `list` A list (blue `2F6FB7`; guide-list); `step` A step (coral `E8604C`; guide-step); `reminders` Reminders (`C0392B`; no picture); `history` History (raspberry; guide-history); `figures` Where the figures come from (`2F8F6B`; no picture); `signs` Signs in this app (`7A5AA6`; the sign list of 5.2, ids `sign-<sign id>`); `words` Words in this app (`4F5BD5`; the five word lines). A test checks that every part has 1 to 5 lines and that the signs part has at least 6 signs.
 
@@ -455,7 +455,7 @@ The examples plus 35 days of invented history before the shown day (both parts o
 | ferment | Ferment Log | Ferment Log | `C9A227` | `waterbottle.fill` | other AMS app: no figures yet; the app has no link, so the tile cannot open it |
 | seedboard | Seedboard | Seedboard | `5FA83A` | `leaf.fill` | other AMS app: no figures yet |
 
-A tile's small picture is one of: none; a bar (0 to 1); a row of up to 10 dots; a small line of values; a day strip from 06:00 to 22:00 with blocks. A tile with no figures shows its name, the app's symbol large and "Open". A step whose tile has no figures shows no tile panel and never ticks by itself.
+A tile's small picture is one of: none; a bar (0 to 1); a row of up to 10 dots (the dots shrink, down to 3 pt, so the row always fits its frame); a small line of values; a day strip from 06:00 to 22:00 with blocks. A tile with no figures shows its name, the app's symbol large and "Open". A step whose tile has no figures shows no tile panel and never ticks by itself.
 
 ## 9. App catalog
 
@@ -541,7 +541,6 @@ The weather is fetched from `api.open-meteo.com` (no account); the request holds
 - **"After Magic Morning" start.** Walk Through's side is ready (`amswalk://start`); Magic Morning needs a small addition to call it. Until then the walk-through is started with the Start button or a reminder.
 - **No Home Screen widget and no Lock Screen card.** The owner did not pick them.
 - No automatic way to know what happened in another app: a step is ticked when the owner comes back after really leaving the app, 3 seconds to 3 hours.
-- How it works has no pictures yet (the picture files are not in the app) and no numbered circles.
 
 ## 14. Building, testing, releasing
 
@@ -558,7 +557,7 @@ The weather is fetched from `api.open-meteo.com` (no account); the request holds
 
 Marked sure (the code plainly does it), likely (very probably a bug or gap), possible (worth a look). None of these was changed. Points found earlier that the code has since fixed are not repeated here.
 
-1. **sure** — How it works has no pictures: `App/Resources/Guide` is empty and no image sets exist, although `Core/Sources/WalkCore/Guide.swift` names 7 pictures; no part has numbered circles (`circles` is never given). The owner's rule asks for day and night pictures with numbered circles.
+1. (Done in 0.1: How it works has its 7 pictures, day and night, with numbered circles.)
 2. **possible** — The "No mark" sign is `square.dashed` (`Guide.swift`, sign `blank`), but the month view draws nothing for a blank place (`HistoryScreen.swift`, `MarkView`). The sign "ticked by itself" (`checkmark.circle`) is never drawn; the screens use the same filled tick plus the words "ticked by itself" (`TodayScreen.swift` `StepRow`, `HistoryScreen.swift`).
 3. **likely** — Marks still missing from "Signs in this app": the progress capsules of Today are covered by the "row of short bars" sign, but the eye / crossed-out eye of the tile chooser, the open lock in Settings, the outline around the step that is up now, the tick-badge on a step's icon and the "Not saved" strip are not listed (`BoardScreen.swift`, `SettingsScreen.swift`, `TodayScreen.swift`). The owner's sign rule says every mark that means something is listed.
 4. **possible** — Colour used for two things: green `2E9E5B` is both "done / full" (`Theme.swift`) and the colour of Financial Steward and the Wealth tile (`Catalog.swift`); amber `D9821F` is both the Board and the "one colour for each app" sign; the Budget tile is `3F7FE0` while its app is `2E9E5B` (`Catalog.swift`), so one app has two colours.

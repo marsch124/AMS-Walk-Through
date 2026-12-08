@@ -28,7 +28,7 @@ public enum ChangeLog {
             "A step card shows the tile of its app. When the tile says nothing is open there, the step ticks itself and says \"ticked by itself\".",
             "Sleep shows the night that ended on the morning of the walk-through's day. Evening tiles look at the day after the walk-through's day, also after midnight.",
             "The Board shows all the tiles you chose, three across. Drag to arrange them. Tap a tile to open its app.",
-            "In this version only Calendar, Weather and Sleep show figures; they come from the iPhone itself. The other tiles show the name and \"Open\".",
+            "In this version only Calendar, Weather and Sleep show figures; they come from the iPhone or iPad itself. The other tiles show the name and \"Open\".",
             "PackTrack and CountDown are web apps: they can be opened, but their figures cannot be read.",
             "\"Short version\" runs only the must steps.",
             "Reminders: one notification for each place, at its time. They are planned again after every change.",
@@ -41,6 +41,7 @@ public enum ChangeLog {
             "Your data syncs through iCloud.",
             "Signs: skipped is a grey arrow in a circle everywhere, also on the Skip button. Sleep has a bed as its symbol. In the Board's tile chooser \"Shown\" has an eye and \"Show\" a crossed-out eye. In Settings an allowed permission shows an open lock. The cards in History all use the History colour.",
             "Settings has \"How it works\" with a list of the signs, and this page, \"What's new\".",
+            "How it works has a picture of the real screen for 7 parts, day and night, with numbered circles that match the numbered lines.",
         ], changed: [], fixed: []),
     ]
     public static var newest: ChangeEntry { entries[0] }

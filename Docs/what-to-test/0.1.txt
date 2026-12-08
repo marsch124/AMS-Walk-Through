@@ -15,7 +15,7 @@ ON THE IPHONE
 11. In Plan open the Step library. Tap "New step". Pick an app, a page, words, minutes. Save. Use it in a list. Change a step used in two lists: it asks "Change it everywhere" or "Save as a new step".
 12. Tap the gear. Switch on reminders and say yes. Allow Calendar, Sleep and Weather. Look at the Board again: those three tiles show figures.
 13. After a few days, open History. Each morning and evening is one small mark. Tap a day to see its steps. Below the month: the steps skipped most.
-14. In Settings tap "How it works" and "What's new".
+14. In Settings tap "How it works": each part has a picture of the real screen with numbered circles; tap a picture to see it bigger. Then look at "What's new".
 
 ON THE IPAD
 
@@ -35,7 +35,6 @@ NOT IN THIS VERSION YET
 - Tracking and Ferment Log have no link yet, so their steps cannot open the app.
 - "Start after Magic Morning" needs a small change in Magic Morning first.
 - No Home Screen widget and no Lock Screen card.
-- How it works has no pictures yet, only short lines and the list of signs.
 - If iPhone and iPad both change the week plan (which list sits where, the times) before they sync, the later change wins.
 
 TRIED ONLY IN THE SIMULATOR - PLEASE TRY ON A REAL DEVICE

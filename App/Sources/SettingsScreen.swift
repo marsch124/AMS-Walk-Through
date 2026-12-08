@@ -89,10 +89,10 @@ struct SettingsScreen: View {
                     .accessibilityIdentifier("settings-reminders")
             }
             if remindersDenied {
-                note("Notifications are switched off for Walk Through in the iPhone's Settings.")
+                note("Notifications are switched off for Walk Through in the \(Device.name)'s Settings.")
                     .foregroundStyle(Theme.ink(Theme.warn, scheme))
             }
-            note("This iPhone only. The times are set per place in Plan.")
+            note("This \(Device.name) only. The times are set per place in Plan.")
         }
     }
 
@@ -110,7 +110,7 @@ struct SettingsScreen: View {
     }
 
     private var phoneTiles: some View {
-        card("Tiles from this iPhone") {
+        card("Tiles from this \(Device.name)") {
             allowRow(symbol: "calendar", colour: Color(hex: "E0453A"), title: "Calendar", done: tiles.calendarAllowed,
                      doneWord: "Allowed", id: "settings-allow-calendar") { Task { await tiles.allowCalendar() } }
             allowRow(symbol: "bed.double.fill", colour: Color(hex: "4B3F8F"), title: "Sleep from Apple Health", done: tiles.healthAsked,
@@ -130,7 +130,7 @@ struct SettingsScreen: View {
 
     private var cloudLine: String {
         if let n = store.storageNotice { return n }
-        if !store.iCloudOn { return "On this iPhone only \u{2014} iCloud is off" }
+        if !store.iCloudOn { return "On this \(Device.name) only \u{2014} iCloud is off" }
         guard let t = store.lastSynced else { return "Kept in iCloud" }
         let c = Calendar.current.dateComponents([.hour, .minute], from: t)
         return "Kept in iCloud \u{00B7} last checked " + Words.clock((c.hour ?? 0) * 60 + (c.minute ?? 0))
