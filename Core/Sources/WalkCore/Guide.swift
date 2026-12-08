@@ -4,7 +4,7 @@ import Foundation
 // The screens only draw it. The truth is the code: a line describes only what is on a screen in this version.
 
 public enum Guide {
-    public static let appVersion = "0.1"
+    public static let appVersion = "0.2"
 
     /// A numbered circle on a picture, given as fractions (0…1) of the picture's width and height.
     public struct Circle: Sendable, Equatable {
@@ -69,69 +69,79 @@ public enum Guide {
         Sign(id: "full", symbol: "circle.fill", hex: "2E9E5B", name: "Full circle", meaning: "Month view: every step was ticked."),
         Sign(id: "some", symbol: "circle.lefthalf.filled", hex: "E0A21A", name: "Half circle", meaning: "Month view: some steps were ticked."),
         Sign(id: "none", symbol: "circle", hex: "8A8794", name: "Grey ring", meaning: "Month view: planned, but nothing was ticked."),
-        Sign(id: "blank", symbol: "square.dashed", hex: "B5B2BE", name: "No mark at all", meaning: "Month view: nothing was planned."),
+        Sign(id: "blank", symbol: "square.dashed", hex: "B5B2BE", name: "No mark at all", meaning: "Month view: nothing was planned, or you were away."),
+        Sign(id: "paused", symbol: "pause.circle.fill", hex: "6A4FC4", name: "Pause in a circle", meaning: "Today: this walk-through is paused."),
+        Sign(id: "demo", symbol: "rectangle.dashed", hex: "C2378A", name: "\"Demo\" on a tile", meaning: "Invented example figures, not yours."),
+        Sign(id: "hint", symbol: "lightbulb.fill", hex: "E0A21A", name: "Light bulb", meaning: "History: a hint for a step skipped often."),
+        Sign(id: "away", symbol: "airplane", hex: "4F5BD5", name: "Aeroplane", meaning: "Days away: no walk-throughs, no reminders."),
+        Sign(id: "holiday", symbol: "flag.fill", hex: "B8336A", name: "Flag", meaning: "A public holiday: Sunday's list runs."),
+        Sign(id: "repeat", symbol: "repeat", hex: "B8336A", name: "\"every other week\", \"1st in month\"", meaning: "Under a step: it does not come every time."),
+        Sign(id: "todayonly", symbol: "plus.circle.fill", hex: "6A4FC4", name: "\"today only\"", meaning: "A step added for one day, not in the list."),
+        Sign(id: "week7", symbol: "chart.xyaxis.line", hex: "D9821F", name: "Line with \"7 days\"", meaning: "A wide or large tile: the last or next seven days."),
     ]
 
     public static let parts: [Part] = [
-        part("run", "A walk-through", "figure.walk", "6A4FC4", picture: "guide-run", circles: [Circle(1, x: 0.93, y: 0.567), Circle(2, x: 0.5, y: 0.617)], [
-            Line("One press on Start begins the walk-through."),
+        part("run", "A walk-through", "figure.walk", "6A4FC4", picture: "guide-run", circles: [Circle(1, x: 0.93, y: 0.54), Circle(2, x: 0.5, y: 0.617)], [
             Line("Each step opens another app on the right page.", number: 1),
             Line("Coming back ticks the step if you really left this app for 3 seconds or more."),
-            Line("\"Not done\" takes the tick back and keeps the step open."),
-            Line("\"Skip\" (left) passes the step; \"Done\" (right) ticks it without opening the app.", number: 2),
+            Line("After a tick, \"Note\" keeps a few words; after a skip, one tap says why."),
+            Line("\"Skip\" and \"Done\" sit low on the card; on an iPad keyboard press S or Space.", number: 2),
+            Line("\"Pause\" keeps the walk-through for 12 hours; \"Add a step for today\" adds one just this once."),
         ]),
         part("today", "Today", "sun.max.fill", "6A4FC4", picture: "guide-today", circles: [Circle(1, x: 0.64, y: 0.098), Circle(2, x: 0.92, y: 0.263), Circle(3, x: 0.92, y: 0.322)], [
             Line("Today shows the morning and the evening of this day.", number: 1),
-            Line("A walk-through under way stays on screen for one more hour after its time ends."),
             Line("The big button starts the next walk-through.", number: 2),
             Line("\"Short version\" runs only the must steps.", number: 3),
-            Line("A strip \"Not saved\" says when a save failed."),
+            Line("On a step, the card says about how many minutes are left."),
+            Line("On a public holiday Sunday's list runs; on days away none does."),
         ]),
-        part("board", "The Board", "square.grid.3x3.fill", "D9821F", picture: "guide-board", circles: [Circle(1, x: 0.25, y: 0.355), Circle(2, x: 0.63, y: 0.1)], [
-            Line("The Board shows the tiles you chose, three across.", number: 1),
-            Line("Drag a tile to move it."),
-            Line("Tap a tile to open its app."),
-            Line("A tile that has no figure shows the name and \"Open\"."),
-            Line("\"Tiles\" chooses which tiles show: an eye means shown, a crossed-out eye means hidden.", number: 2),
+        part("board", "The Board", "square.grid.3x3.fill", "D9821F", picture: "guide-board", circles: [Circle(1, x: 0.25, y: 0.145), Circle(2, x: 0.63, y: 0.1)], [
+            Line("Morning and evening each have their own Board.", number: 1),
+            Line("\"Today at a glance\" shows the first event, the weather and last night's sleep."),
+            Line("\"Tiles\" chooses the tiles and their size: small, wide or large.", number: 2),
+            Line("Wide and large tiles add a line of seven days."),
+            Line("Tap a tile to open its app; touch, hold and drag to move it."),
         ]),
-        part("week", "The week grid", "calendar", "4F5BD5", picture: "guide-week", circles: [Circle(1, x: 0.2, y: 0.146), Circle(2, x: 0.6, y: 0.451), Circle(3, x: 0.545, y: 0.2)], [
+        part("week", "The week grid", "calendar", "4F5BD5", picture: "guide-week", circles: [Circle(1, x: 0.2, y: 0.146), Circle(2, x: 0.6, y: 0.451), Circle(3, x: 0.62, y: 0.545)], [
             Line("The grid has 14 places: a morning and an evening for each day.", number: 1),
-            Line("Each place gets one list, or none.", number: 2),
-            Line("Each place has its own reminder time: 03:00 to 14:59 in the morning, 15:00 to 23:59 in the evening.", number: 3),
-            Line("On iPad the grid, the list and the steps stand side by side."),
+            Line("Each place gets one list, or none, and its own reminder time.", number: 2),
+            Line("Tap a day's name to copy it to other days.", number: 3),
+            Line("Under the grid: days away, and public holidays that walk Sunday's lists."),
+            Line("On iPad the grid, the list and the steps stand side by side; drag a step onto the list."),
         ]),
         part("list", "A list", "list.bullet.rectangle.fill", "2F6FB7", picture: "guide-list", circles: [Circle(1, x: 0.7, y: 0.175), Circle(2, x: 0.68, y: 0.298), Circle(3, x: 0.74, y: 0.095)], [
             Line("A list is a named walk-through, such as \"Workday evening\".", number: 1),
             Line("It is made of steps, in the order you set.", number: 2),
-            Line("Drag a step to move it. A step stands only once in a list."),
-            Line("One list can serve many places."),
+            Line("\"Try it\" shows its cards one by one; nothing is saved, no app opens."),
+            Line("\"Ready-made\" makes a Workday, Weekend or Travel day list in one tap."),
             Line("A new list is only a draft until you press Save.", number: 3),
         ]),
         part("step", "A step", "arrow.up.forward.app.fill", "E8604C", picture: "guide-step", circles: [Circle(1, x: 0.2, y: 0.18), Circle(2, x: 0.4, y: 0.935)], [
             Line("A step is an app, the page to open and one line to do there.", number: 1),
             Line("It is a must step or an optional one, with about how many minutes it takes."),
-            Line("A step used in several lists asks: change it everywhere, or save as a new step."),
+            Line("How often: every time, every other week, or the first of its weekday in a month."),
             Line("Its card shows the tile of its app.", number: 2),
             Line("When the tile says nothing is open, the step ticks itself."),
         ]),
         part("reminders", "Reminders", "bell.fill", "C0392B", [
-            Line("Each place sends one notification at its time."),
-            Line("A place with no list sends none."),
-            Line("The reminder time is set on the week grid."),
-            Line("Reminders are planned again after every change."),
+            Line("Each place sends one reminder at its time: a rising chime in the morning, a falling one at night."),
+            Line("Tap the reminder: step 1 starts at once."),
+            Line("Touch and hold it for \"Later\": 10, 30 or 60 minutes."),
+            Line("A second nudge comes 20 minutes later if you have not started."),
+            Line("No reminder once started, on days away, or for a place with no list."),
         ]),
-        part("history", "History", "chart.bar.xaxis", "B8336A", picture: "guide-history", circles: [Circle(1, x: 0.74, y: 0.166), Circle(2, x: 0.82, y: 0.462), Circle(3, x: 0.62, y: 0.523)], [
-            Line("History shows a month, one small mark for each morning and evening.", number: 1),
-            Line("A mark says full, part, skipped or blank.", number: 2),
-            Line("In a day, a dotted ring is a step you never reached."),
-            Line("Below the month you see the steps skipped most.", number: 3),
-            Line("There is no counter that falls to zero."),
+        part("history", "History", "chart.bar.xaxis", "B8336A", picture: "guide-history", circles: [Circle(1, x: 0.74, y: 0.166), Circle(2, x: 0.82, y: 0.462), Circle(3, x: 0.6, y: 0.722)], [
+            Line("History shows a month, or a year, one mark for each morning and evening.", number: 1),
+            Line("A mark says full, part, skipped or blank. Tap a day for its steps, reasons and notes.", number: 2),
+            Line("Below: minutes per walk-through, week by week."),
+            Line("Then the steps skipped most, with a hint to make one optional.", number: 3),
+            Line("\"Save History as a file\" makes a spreadsheet file."),
         ]),
         part("figures", "Where the figures come from", "gauge.with.dots.needle.67percent", "2F8F6B", [
-            Line("In version 0.1 only Calendar, Weather and Sleep show figures."),
-            Line("Those figures come from this iPhone or iPad itself."),
-            Line("Sleep shows the night that ended on the morning of the walk-through's day."),
-            Line("The tiles of other apps show the name and \"Open\"."),
+            Line("Calendar, Weather and Sleep come from this iPhone or iPad itself."),
+            Line("Your other apps can leave their figures for Walk Through; they will, each in its next version."),
+            Line("\"Example figures\" in Settings fills empty tiles with invented ones, marked Demo."),
+            Line("\"Test all links\" in Settings shows which of your apps open from here."),
             Line("PackTrack and CountDown are web apps: they open, but their figures cannot be read."),
         ]),
         part("signs", "Signs in this app", "signpost.right.fill", "7A5AA6", signs: signs, [

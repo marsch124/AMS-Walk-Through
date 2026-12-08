@@ -33,15 +33,23 @@ struct WeekGridView: View {
     var selectedListID: String? = nil
     var onOpenList: (String) -> Void = { _ in }
     @State private var editing: Slot?
+    private struct DayPick: Identifiable { let id: Int }
+    @State private var copying: DayPick?
 
     var body: some View {
         VStack(spacing: 4) {
             ForEach(1...7, id: \.self) { day in
                 HStack(spacing: 4) {
-                    Text(Slot.dayShort[day - 1])
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(Theme.ink(Theme.plan, scheme))
-                        .frame(width: 32, alignment: .leading)
+                    // Tap the day's name: copy its plan to other days (0.2).
+                    Button { copying = DayPick(id: day) } label: {
+                        Text(Slot.dayShort[day - 1])
+                            .font(.footnote.weight(.bold)).underline()
+                            .foregroundStyle(Theme.ink(Theme.plan, scheme))
+                            .frame(width: 32, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Copy \(Slot.dayNames[day - 1]) to other days")
+                    .accessibilityIdentifier("week-day-\(day)")
                     cell(Slot(day, .morning))
                     cell(Slot(day, .evening))
                 }
@@ -50,6 +58,7 @@ struct WeekGridView: View {
         .sheet(item: $editing) { slot in
             PlaceSheet(slot: slot, onOpenList: onOpenList)
         }
+        .sheet(item: $copying) { d in CopyDaySheet(from: d.id) }
     }
 
     @ViewBuilder
@@ -257,5 +266,168 @@ struct PlaceSheet: View {
     static func minutes(from date: Date) -> Int {
         let c = Calendar.current.dateComponents([.hour, .minute], from: date)
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+}
+
+
+// MARK: - Copy a day (0.2)
+
+/// "Copy Monday to …": the day's morning and evening (list, time, reminder on or off) go to the days ticked.
+struct CopyDaySheet: View {
+    let from: Int
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @State private var to: Set<Int> = []
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: Theme.gap) {
+                    Text("The morning and evening of \(Slot.dayNames[from - 1]) — list, time and reminder — go to the days you tick.")
+                        .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: Theme.gap) {
+                        quick("Mon–Fri", Set(1...5)); quick("Sat–Sun", [6, 7]); quick("All", Set(1...7))
+                    }
+                    ForEach(1...7, id: \.self) { d in
+                        if d != from {
+                            Button { if to.contains(d) { to.remove(d) } else { to.insert(d) } } label: {
+                                HStack(spacing: 8) {
+                                    IconBadge(symbol: "calendar", colour: Theme.plan, size: 30)
+                                    Text(Slot.dayNames[d - 1]).font(.body).foregroundStyle(.primary)
+                                    Spacer()
+                                    Image(systemName: to.contains(d) ? "checkmark.square.fill" : "square").font(.title3)
+                                        .foregroundStyle(Theme.ink(Theme.plan, scheme))
+                                }
+                                .padding(6)
+                                .background(Theme.wash(Theme.plan, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                            .buttonStyle(.plain).accessibilityIdentifier("copy-day-\(d)")
+                        }
+                    }
+                }
+                .padding(Theme.edge)
+            }
+            .background(Theme.page(scheme).ignoresSafeArea())
+            .navigationTitle("Copy \(Slot.dayNames[from - 1])").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("copy-cancel") }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(to.isEmpty ? "Save" : "Copy to \(to.count)") { save() }.fontWeight(.semibold).disabled(to.isEmpty).accessibilityIdentifier("copy-save")
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func quick(_ word: String, _ days: Set<Int>) -> some View {
+        Button(word) { to = days.subtracting([from]) }
+            .buttonStyle(.bordered).tint(Theme.plan).controlSize(.small).frame(maxWidth: .infinity)
+    }
+
+    private func save() {
+        let days = Array(to)
+        store.setWeek { $0.copy(day: from, to: days) }
+        ReminderCenter.replan(store.data)
+        dismiss()
+    }
+}
+
+// MARK: - Away and holidays (0.2)
+
+struct AwayAndHolidays: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.colorScheme) private var scheme
+    @State private var adding = false
+    @State private var toRemove: AwaySpan?
+
+    private var spans: [AwaySpan] {
+        let today = Day.text(AppClock.now)
+        return store.data.week.away.filter { $0.to >= today }.sorted { $0.from < $1.from }
+    }
+    private var nextHoliday: (String, String)? {
+        var d = Day.text(AppClock.now)
+        for _ in 0..<400 {
+            if let n = SwedishHolidays.name(day: d) { return (d, n) }
+            guard let next = Day.adding(d, days: 1) else { return nil }
+            d = next
+        }
+        return nil
+    }
+
+    var body: some View {
+        VStack(spacing: Theme.gap) {
+            HStack(spacing: 8) {
+                IconBadge(symbol: "airplane", colour: Theme.plan)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Days away").font(.subheadline.weight(.semibold))
+                    Text("No walk-throughs, no reminders").font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button { adding = true } label: { Label("Add", systemImage: "plus").font(.subheadline.weight(.semibold)) }
+                    .buttonStyle(.borderedProminent).tint(Theme.plan).controlSize(.small).accessibilityIdentifier("plan-away-add")
+            }
+            ForEach(spans) { a in
+                HStack(spacing: 8) {
+                    Text("\(TodayScreen.dayWords(a.from)) \u{2013} \(TodayScreen.dayWords(a.to))").font(.subheadline)
+                    Spacer()
+                    Button("Remove") { toRemove = a }.font(.footnote.weight(.bold)).foregroundStyle(Theme.ink(Theme.warn, scheme))
+                        .accessibilityIdentifier("plan-away-remove")
+                }
+                .padding(.horizontal, 6).padding(.vertical, 4)
+                .background(Theme.card(scheme).opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            HStack(spacing: 8) {
+                IconBadge(symbol: "flag.fill", colour: Theme.history)
+                VStack(alignment: .leading, spacing: 0) {
+                    Toggle("Public holidays walk Sunday's lists", isOn: Binding(get: { store.data.week.holidaysAsSunday },
+                                                                                 set: { v in store.setWeek { $0.holidaysAsSunday = v }; ReminderCenter.replan(store.data) }))
+                        .font(.subheadline.weight(.semibold)).tint(Theme.plan).accessibilityIdentifier("plan-holidays")
+                    if let (d, n) = nextHoliday { Text("Next: \(n), \(TodayScreen.dayWords(d))").font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
+        }
+        .planCard()
+        .sheet(isPresented: $adding) { AwaySheet() }
+        .confirmationDialog("Remove these days away?", isPresented: Binding(get: { toRemove != nil }, set: { if !$0 { toRemove = nil } }), titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                if let a = toRemove { store.setWeek { $0.away.removeAll { $0 == a } }; ReminderCenter.replan(store.data) }
+                toRemove = nil
+            }
+        }
+    }
+}
+
+private struct AwaySheet: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @State private var from = AppClock.now
+    @State private var to = Calendar.current.date(byAdding: .day, value: 7, to: AppClock.now) ?? AppClock.now
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: Theme.gap) {
+                HStack(spacing: 8) { IconBadge(symbol: "airplane.departure", colour: Theme.plan); DatePicker("First day away", selection: $from, displayedComponents: .date) }
+                HStack(spacing: 8) { IconBadge(symbol: "airplane.arrival", colour: Theme.plan); DatePicker("Last day away", selection: $to, in: from..., displayedComponents: .date) }
+                Text("Both days are included.").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                Spacer()
+            }
+            .padding(Theme.edge)
+            .background(Theme.page(scheme).ignoresSafeArea())
+            .navigationTitle("Days away").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        let span = AwaySpan(from: Day.text(from), to: Day.text(max(from, to)))
+                        store.setWeek { if !$0.away.contains(span) { $0.away.append(span) } }
+                        ReminderCenter.replan(store.data)
+                        dismiss()
+                    }.fontWeight(.semibold).accessibilityIdentifier("away-save")
+                }
+            }
+        }
+        .presentationDetents([.medium])
     }
 }

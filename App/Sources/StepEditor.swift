@@ -23,6 +23,7 @@ struct StepEditor: View {
     @State private var must: Bool
     @State private var minutes: Int
     @State private var tile: String
+    @State private var repeats: StepRepeat
     @State private var autoTitle: String
     @State private var askWhere = false
     @State private var askGone = false
@@ -43,6 +44,7 @@ struct StepEditor: View {
         _must = State(initialValue: step.must)
         _minutes = State(initialValue: min(30, max(1, step.minutes)))
         _tile = State(initialValue: step.tile)
+        _repeats = State(initialValue: step.repeats)
         _autoTitle = State(initialValue: AppCatalog.entry(step.app)?.name ?? "")
     }
 
@@ -62,6 +64,7 @@ struct StepEditor: View {
                     wordsCard
                     mustCard
                     minutesCard
+                    repeatsCard
                     PartHeading(text: "Tile on the card", colour: Theme.plan)
                     tileGrid
                 }
@@ -207,6 +210,30 @@ struct StepEditor: View {
         .planCard()
     }
 
+    /// How often (0.2): every time, even or odd weeks, or the first of its weekday in the month.
+    private var repeatsCard: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 8) {
+                IconBadge(symbol: "repeat", colour: Theme.history)
+                let thisWeek = StepRepeat.everyOther(startingWeekOf: AppClock.now)
+                let nextWeek: StepRepeat = thisWeek == .evenWeeks ? .oddWeeks : .evenWeeks
+                Picker("How often", selection: $repeats) {
+                    Text(StepRepeat.always.words).tag(StepRepeat.always)
+                    Text("Every other week, this week on").tag(thisWeek)
+                    Text("Every other week, next week on").tag(nextWeek)
+                    Text(StepRepeat.monthFirst.words).tag(StepRepeat.monthFirst)
+                }
+                .tint(Theme.ink(Theme.plan, scheme))
+                .accessibilityIdentifier("step-repeats")
+            }
+            Text(repeats == .monthFirst ? "Only on the first of that weekday in a month (day 1 to 7)."
+                 : repeats == .always ? "In every walk-through of its lists."
+                 : "Every other week: \(repeats == StepRepeat.everyOther(startingWeekOf: AppClock.now) ? "this week" : "next week"), then every second week.")
+                .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .planCard()
+    }
+
     private var tileGrid: some View {
         LazyVGrid(columns: columns, spacing: 4) {
             tileCell(key: "", name: "None", symbol: "rectangle.dashed", colour: Theme.settings)
@@ -282,12 +309,13 @@ struct StepEditor: View {
         s.must = must
         s.minutes = minutes
         s.tile = tile
+        s.repeats = repeats
         return s
     }
 
     private func same(_ a: Step, _ b: Step) -> Bool {
         a.title == b.title && a.line == b.line && a.app == b.app && a.link == b.link && a.must == b.must
-            && a.minutes == b.minutes && a.tile == b.tile && a.symbol == b.symbol && a.colour == b.colour
+            && a.minutes == b.minutes && a.tile == b.tile && a.symbol == b.symbol && a.colour == b.colour && a.repeats == b.repeats
     }
 
     private func save() {
@@ -304,7 +332,7 @@ struct StepEditor: View {
     private func saveAsNew() {
         let b = built()
         let n = Step(id: newID("step"), title: b.title, line: b.line, app: b.app, link: b.link,
-                     must: b.must, minutes: b.minutes, tile: b.tile, symbol: b.symbol, colour: b.colour)
+                     must: b.must, minutes: b.minutes, tile: b.tile, symbol: b.symbol, colour: b.colour, repeats: b.repeats)
         store.save(step: n)
         onSavedAsNew?(original.id, n.id)
         dismiss()

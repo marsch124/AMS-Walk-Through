@@ -37,6 +37,29 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>amspara</string>
+		<string>amstracking</string>
+		<string>amsmorning</string>
+		<string>amsfinancialsteward</string>
+		<string>calshow</string>
+		<string>x-fantastical</string>
+		<string>amsworkoutsync</string>
+		<string>weather</string>
+		<string>amshealth</string>
+		<string>amssubscriptions</string>
+		<string>amsreading</string>
+		<string>seedboard</string>
+		<string>big12s</string>
+		<string>amsworkouts</string>
+		<string>amsshopping</string>
+		<string>amspacking</string>
+		<string>amswatchlater</string>
+		<string>amsapnea</string>
+		<string>amsdivelog</string>
+		<string>x-apple-health</string>
+	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Walk Through reads your calendar to show today's and tomorrow's events on the Calendar tile. Nothing is changed.</string>
 	<key>NSHealthShareUsageDescription</key>

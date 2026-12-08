@@ -1,5 +1,6 @@
 import SwiftUI
 import WalkCore
+import UserNotifications
 
 @main
 struct WalkApp: App {
@@ -8,6 +9,8 @@ struct WalkApp: App {
     @StateObject private var walk: Walk
 
     init() {
+        UNUserNotificationCenter.current().delegate = ReminderTaps.shared
+        ReminderCenter.registerActions()
         let s = Store(), t = TileCenter()
         _store = StateObject(wrappedValue: s)
         _tiles = StateObject(wrappedValue: t)
@@ -66,7 +69,10 @@ struct RootView: View {
         }
         // Any change to the plan, a list or a walk-through (also one arriving from the other device) renews the reminders.
         .onChange(of: store.data) { _, new in ReminderCenter.replan(new) }
-        .onAppear { walk.cameBack() }
+        .onAppear {
+            walk.cameBack()
+            ReminderTaps.shared.onOpen = { tab = "today"; walk.startFromReminder() }
+        }
         .onOpenURL { url in if let t = walk.handle(url) { tab = t } }
     }
 }

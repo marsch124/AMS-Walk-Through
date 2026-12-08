@@ -1,6 +1,6 @@
-# AMS Walk Through — specification, version 0.1 (build 1, 8 Dec 2026)
+# AMS Walk Through — specification, version 0.2 (build 2, 8 Dec 2026)
 
-This document describes the code as it is in version 0.1. Where the code and another part contradict each other, both are described and the clash is listed at the end under "Found while writing". Nothing real ever goes into this repository: every example, test and picture uses invented values.
+This document describes the code as it is in version 0.2. Sections 1 to 15 are the 0.1 text; section 16 lists what 0.2 adds or changes and wins wherever it differs. Where the code and another part contradict each other, both are described and the clash is listed at the end under "Found while writing". Nothing real ever goes into this repository: every example, test and picture uses invented values.
 
 ## 1. What the app is for
 
@@ -40,7 +40,7 @@ AMS Walk Through takes its owner through his other apps, one by one, every morni
 - Written pretty-printed with sorted keys. Moments are written as ISO 8601 text with milliseconds and a Z ("2026-11-30T10:00:00.163Z"); reading also accepts moments without fractions. Every stamp is cut to whole milliseconds so a record read back equals the one in memory.
 - Days are kept as text `yyyy-MM-dd`, read in the device's own calendar and time zone, so nothing shifts later.
 - Top level: `format` (number), `steps`, `lists`, `runs` (lists of records), `week` (one object), `board` (one object).
-- `WalkData.currentFormat` is 1. Rule in the code: a new stored field anywhere raises the format number by one in the same version.
+- `WalkData.currentFormat` is 2 since 0.2 (it was 1; see 16.9). Rule in the code: a new stored field anywhere raises the format number by one in the same version.
 - A file with a higher format than the app knows is "from a newer version": it is shown but never written over (3.6).
 - The file is also kept per device as `walk-local.json` in Application Support / `AMSWalkThrough` (3.5).
 
@@ -535,6 +535,8 @@ The weather is fetched from `api.open-meteo.com` (no account); the request holds
 
 ## 13. What 0.1 does not do yet
 
+(Still true in 0.2 unless section 16 says otherwise.)
+
 - **Figures from other AMS apps.** Wealth, Budget, Tasks, Habits, Training, Subscriptions, Health Mgt, Reading, Ferment Log and Seedboard show their name and "Open" until those apps share figures. Only Calendar, Sleep and Weather show figures (from the iPhone).
 - **PackTrack and CountDown** are web apps: they open, but their figures cannot be read.
 - **Tracking and Ferment Log have no link yet** (the owner's words): their steps cannot open the app. In the code Ferment Log has no address at all (a step for it becomes a plain "Done" step and its tile says it cannot be opened). Tracking has the addresses `amstracking://today` and `amstracking://yesterday` in the catalog, but the Tracking app does not answer them yet, so opening it does not work (see Found while writing, 15).
@@ -560,12 +562,12 @@ Marked sure (the code plainly does it), likely (very probably a bug or gap), pos
 1. (Done in 0.1: How it works has its 7 pictures, day and night, with numbered circles.)
 2. **possible** — The "No mark" sign is `square.dashed` (`Guide.swift`, sign `blank`), but the month view draws nothing for a blank place (`HistoryScreen.swift`, `MarkView`). The sign "ticked by itself" (`checkmark.circle`) is never drawn; the screens use the same filled tick plus the words "ticked by itself" (`TodayScreen.swift` `StepRow`, `HistoryScreen.swift`).
 3. **likely** — Marks still missing from "Signs in this app": the progress capsules of Today are covered by the "row of short bars" sign, but the eye / crossed-out eye of the tile chooser, the open lock in Settings, the outline around the step that is up now, the tick-badge on a step's icon and the "Not saved" strip are not listed (`BoardScreen.swift`, `SettingsScreen.swift`, `TodayScreen.swift`). The owner's sign rule says every mark that means something is listed.
-4. **possible** — Colour used for two things: green `2E9E5B` is both "done / full" (`Theme.swift`) and the colour of Financial Steward and the Wealth tile (`Catalog.swift`); amber `D9821F` is both the Board and the "one colour for each app" sign; the Budget tile is `3F7FE0` while its app is `2E9E5B` (`Catalog.swift`), so one app has two colours.
+4. **possible** — Colour used for two things: green `2E9E5B` is both "done / full" (`Theme.swift`) and the colour of Financial Steward and the Wealth tile (`Catalog.swift`); amber `D9821F` is both the Board and the "one colour for each app" sign. (Solved in 0.2: the Budget tile is now its app's green, every tile has its app's colour. New in 0.2: the Sleep tile is amber `E58A2E`, close to the Board amber.)
 5. **likely** — "Skipped most" counts the open steps of a walk-through that is still running past midnight (its day is before today), although the comment says "a finished day" (`Core/Sources/WalkCore/Rules.swift`, `History.mostSkipped`). The label says "last 30 days" but the check covers 31 calendar days including today.
 6. **possible** — A reminder time between 00:00 and 02:59 on an evening place can no longer be set (the picker stops at 23:59), but a time stored by an older file outside the limits is only moved when the place sheet is opened; until then it fires at that time on the calendar day (`Rules.swift`, `Reminders.plan`).
 7. **possible** — "New list for this place only" saves the list at once (`WeekGridView.swift`, `makeOwnList`), so Cancel in the editor that opens afterwards does not undo it. ("New list" in Plan is a draft until Save and is not affected.)
 8. **possible** — Drag to reorder with `onMove` in a plain list may need the edit mode on iPhone; the screens promise "touch and hold" (`ListEditor.swift`, `BoardScreen.swift`). The screen tests do not cover reordering.
-9. **possible** — `amswalk://done` ticks the remembered step of this place's walk-through without checking that 3 seconds have passed or that the app was left (`Walk.swift`, `handle`).
+9. **possible** — (0.2: unchanged) `amswalk://done` ticks the remembered step of this place's walk-through without checking that 3 seconds have passed or that the app was left (`Walk.swift`, `handle`).
 10. **possible** — Switching reminders off removes all pending notifications of the app, not only those starting with `walk.` (`Walk.swift`, `ReminderCenter.switchOff`).
 11. **possible** — The step editor limits minutes to 1...30 and silently lowers a stored larger number when the step is opened and saved (`StepEditor.swift`).
 12. **possible** — `Store.syncNow` is never called (`Store.swift`).
@@ -573,6 +575,103 @@ Marked sure (the code plainly does it), likely (very probably a bug or gap), pos
 14. **possible** — The UI test `testSettingsGuideAndVersion` does not check the version line (`UITests/WalkUITests.swift`).
 15. **possible** — The brief says Tracking has no link yet, but `Core/Sources/WalkCore/Catalog.swift` gives it two addresses (and the example steps use them, `Sample.swift`), so the app offers a page it cannot open.
 
+16. **possible** — (0.2) The Skip reason strip and the Note button sit only until the next step is acted on; a reason or note cannot be added later from History.
+17. **possible** — (0.2) A paused walk-through is only kept on offer while it belongs to the place right before the clock's place; a pause longer than that place's end plus 12 hours is not shown on Today (it stays in History).
+18. **possible** — (0.2) "Add a step for today" reopens a finished walk-through and clears its end time, so its minutes in History count to the new end.
+19. **possible** — (0.2) The glance files are the contract for the other apps, but no app writes them yet, and a file without `updated` is never stale.
+20. **possible** — (0.2) Tiles of phone figures (Calendar, Sleep, Weather) ignore a glance file with their key.
+21. **possible** — (0.2) Reminders are still removed all together when reminders are switched off (item 10), now including "Later" ones.
+
 ### Known limits
 
 - The week plan (which list sits where, the times) is replaced as a whole between devices: when iPhone and iPad both change it before syncing, the later change wins.
+
+## 16. 0.2 additions (build 2, 8 Dec 2026)
+
+Everything here is in the code. Things that already existed in 0.1 and only got better are marked "better".
+
+### 16.1 Pause, reminders, nudge, Later
+- **Pause** (`RunRecord.paused`): a walk-through under way can be paused. Today shows "Paused at step N of M" and **Carry on**. Any tick, skip or "Not done" clears the pause.
+- A paused walk-through stays on offer for **12 hours** after it was paused (`WeekClock.pausedFor`), also when the clock has moved to the next place. An unpaused one keeps the old 1 hour (4.2). Only the place right before the clock's place can be kept.
+- **Tapping a reminder** starts step 1 of that place's planned list (full version). If a walk-through exists it opens it; a paused one carries on. `amswalk://start` now does the same (better: it also carries on a paused walk-through).
+- **Second nudge**: 20 minutes after the first reminder (`Reminders.nudgeAfter`), titled "Still time for your morning/evening walk-through", planned only while the walk-through has not been started. Switch "Second nudge after 20 min" in Settings, on to begin with, per device (`reminders.nudge`).
+- **Later**: press and hold a reminder: "Later: 10 min", "Later: 30 min", "Later: 60 min". The same reminder comes again after that time. Such a reminder stays when the plan is renewed, until the walk-through of that day and part has started.
+- Sounds: `walk-morning.caf` for morning places, `walk-evening.caf` for evening places. A reminder shown while the app is open appears as a banner with sound.
+- Reminders are not planned for days away (16.2), use Sunday's place on holidays (16.3) and count only the steps due that day (16.4). They still exist only for places that have a list and are not quiet (better).
+
+### 16.2 Days away
+- `WeekPlan.away`: list of spans `{from, to}` as day texts, **both ends included**. A span is stored with the earlier day as `from`.
+- On a day away: no planned list (`WeekClock.plannedList` is nil), no reminders, Today shows "Away until <day>" with "Change in Plan", and History marks nothing for that day (blank, not skipped).
+- Plan: "Days away" card with Add (first and last day, Cancel/Save) and Remove (asks first). Only spans that have not ended are listed.
+
+### 16.3 Holidays
+- `WeekPlan.holidaysAsSunday`, on to begin with. When on, a day that is a Swedish holiday walks **Sunday's** places (list and time).
+- The holidays (`SwedishHolidays`): New Year's Day, Epiphany (6 Jan), Good Friday, Easter Sunday, Easter Monday, May Day, Ascension Day, Whit Sunday, National Day (6 Jun), Midsummer Eve (the Friday 19 to 25 Jun), Midsummer Day (the Saturday 20 to 26 Jun), All Saints' Day (the Saturday 31 Oct to 6 Nov), Christmas Eve, Christmas Day, Boxing Day, New Year's Eve. Easter by the standard Gregorian rule.
+- Today shows "<name>: Sunday's list" (only when the switch is on). Plan shows the next holiday.
+
+### 16.4 Repeating steps
+- `Step.repeats`: **every time** (default), **every other week** A or B (weeks counted from Monday 1 Jan 2001, so it alternates also across a year with ISO week 53; the editor offers "this week on" / "next week on"), **first of its weekday in a month** (the day of the month is 1 to 7).
+- A step not due is left out when a walk-through starts, in its minutes (Today card, Short version, reminder text) and in the reminder's step count. Existing walk-throughs keep the steps they started with.
+- Step editor: "How often" picker. Plan rows show the short words ("every other week", "1st in month") after the minutes.
+
+### 16.5 The walk-through card
+- **Skip reasons** (`StepResult.reason`): after Skip a strip "Why?" offers **no time**, **not needed**, **later** (one tap, optional). The reason is cleared if the step stops being skipped. Shown in History as "skipped · no time".
+- **Note** (`StepResult.note`): after Done the green strip has "Note"; it asks "What I did" and keeps a few words. Shown in History and in the card list. Empty text clears it.
+- **Extra steps** (`StepResult.extra`): "Add a step for today" lists library steps not yet in the walk-through. The step goes right after the current open one, for that day only, and a finished walk-through opens again. History adds "· today only".
+- The card header reads "Step N of M · about X min left" (open steps' minutes) instead of the list name. The finished card shows the minutes from start to end and the button "Write in your diary" (opens `amspara://capture`; says so when PARAGON does not open).
+- Skip and Done are wide buttons low on the card. **Keys**: Return = Open (when the step has a page), Space = Done (a step with no page: Space is its one main button), S = Skip.
+- A soft tap in the hand (success feedback) when steps tick themselves or on return.
+- "Try it" in the list editor: the cards of the list, Back / Next (Space = Next), nothing saved, no app opened.
+- **Pause** button next to "Start over" (see 16.1).
+
+### 16.6 Board
+- Two Boards: `BoardPlan.tiles` (morning) and `BoardPlan.evening`. The picker at the top starts with the part of the place shown on Today. **The evening Board falls back to the morning tiles until it is changed** (`evening` is nil); the first change on the evening Board saves its own list. The tile list is called "Morning tiles" or "Evening tiles".
+- **Sizes** (`BoardPlan.sizes`, tile key to small / wide / large, the same for both Boards, small when missing): small = 1/3 of the row, wide = 2/3, large = the full row and **170 pt** tall (others 112 pt). **iPhone 3 columns, iPad 6**; a tile that does not fit starts a new row. Wide and large tiles with a 7-day line show it with the words "7 days".
+- 7-day lines (`TileReading.week`, 7 values, oldest first): Calendar = number of events on each of the next 7 days from the tile's day; Sleep = hours slept in the last 7 nights; Weather = highest temperature of 7 days (the forecast request now asks for 8 days, was 2); a glance file's `week` (16.7).
+- "Today at a glance" (evening: "Tomorrow at a glance"): one wide card with the first calendar line, the weather and last night's sleep, shown when at least one has figures.
+- Tap a tile: opens the page of the first step that uses this tile and has a page; otherwise the app's first address (better).
+- Colour: every tile uses its app's colour (`TileCatalog.hex`). Budget is now Steward green, Sleep amber.
+- Settings "Example figures": tiles with no figures show invented ones, marked "Demo". Off to begin with. Not used in the demo mode.
+
+### 16.7 Figures from other apps (glance files)
+- Contract: each AMS app writes `Documents/Glance/<tile>.json` in Walk Through's iCloud container (`iCloud.com.schabbauer.AMSWalkThrough`). Walk Through reads the folder on every refresh and starts the download of files still in the cloud.
+- Fields: `tile` (key from section 8) and `figure` (needed); `line`, `bar` (0 to 1), `dots` ([total, filled]), `week` (list of numbers), `doneToday`, `nothingOpen`, `updated` (ISO 8601). Missing or wrong fields are ignored except `tile` and `figure`.
+- Picture order: `bar`, else `dots`, else `week` (when more than one value).
+- **Stale after 36 hours** (`GlanceFile.freshFor`) by `updated`; a file without `updated` is never stale. A stale, empty or unknown-tile file is ignored.
+- **`doneToday` or `nothingOpen` true: a step with that tile ticks itself** (shown "ticked by itself", rule 4.3).
+- Only tiles whose source is an app are read from files; Calendar, Sleep and Weather keep their phone figures.
+- No AMS app writes these files yet (section 13).
+
+### 16.8 Plan
+- Tap a day's name in the week grid: "Copy <day>": its morning and evening (list, time, reminder on or off) go to the ticked days. Quick: Mon–Fri, Sat–Sun, All. Cancel / "Copy to N". Renews the reminders.
+- "Ready-made": Workday morning, Workday evening, Weekend morning, Weekend evening, Travel day. Steps already in the library (same app, page, title and words) are used; the others are added from the examples. The new list opens at once.
+- Touch and hold a list: Duplicate (better; the button in the list stays). The copy is called "<name> copy".
+- iPad: a step dragged from the library can be dropped anywhere on the list (better).
+- Days away and the holiday switch: 16.2 and 16.3.
+
+### 16.9 Data format 2
+- `WalkData.currentFormat` = 2. New fields, all with defaults, so a format 1 file reads and nothing is lost: `Step.repeats`; `WeekPlan.away`, `WeekPlan.holidaysAsSunday`; `BoardPlan.evening`, `BoardPlan.sizes`; `StepResult.note`, `.reason`, `.extra`; `RunRecord.paused`.
+- An unknown value of `repeats` reads as "every time".
+- The glance files are separate files and not part of `walk.json`.
+
+### 16.10 History
+- **Month / Year** switch. Year: 12 small months, one square per day; green = all marked parts full, grey = all skipped, amber = anything else, faint = nothing. Tap a month to open it. Previous / next year buttons; no year after the current one.
+- **Minutes per week** (`History.minutesPerWeek`): the last 6 weeks (Monday first), the average of start-to-end minutes of **finished** walk-throughs; one over **3 hours** is left out; a week with none shows a dash.
+- **Save History as a file**: a `.csv` ("Walk Through history.csv") with the columns **Day, Part, List, Step, App, State, Reason, Note**; one row per step, newest day first; State is done, ticked by itself, skipped or not reached; text with commas, quotes or line breaks is quoted.
+- **Skipped most** hint: a step skipped 3 times or more shows "Often skipped: make it optional?" and **Make optional** (asks first; the step stays in its lists, the Short version leaves it out). When already optional it says to take it out in Plan.
+- Notes, reasons and "today only" show in the day's list.
+
+### 16.11 Test all links (Settings, Tiles from other apps)
+- One row for each app in the catalog with its first address. On opening, the screen asks the system "can this open?" (`canOpenURL`) for each address. A green tick "Opens" means the app answered; a grey cross "Not here" means it did not, or the app has no address.
+- The system only answers for addresses listed in `LSApplicationQueriesSchemes` (Info.plist, from `project.yml`): amspara, amstracking, amsmorning, amsfinancialsteward, calshow, x-fantastical, amsworkoutsync, weather, amshealth, amssubscriptions, amsreading, seedboard, big12s, amsworkouts, amsshopping, amspacking, amswatchlater, amsapnea, amsdivelog, x-apple-health. A new address needs a new entry there.
+- "Open" on a row tries the page for real and updates that row.
+
+### 16.12 Looking for the file in iCloud (fix)
+- 0.1: a device holding nothing stayed on "Looking for your walk-throughs in iCloud" until the owner pressed "Start without waiting".
+- 0.2: such a device goes on by itself **once iCloud has listed the folder, or after 10 seconds**. While looking, it looks again after 11 seconds. A device that holds records still waits for the list or 45 seconds. Safe because a device holding nothing never writes (3.6), later saves merge with the shared file when it turns up, and the watcher keeps looking.
+
+### 16.13 Not built here (needs the other apps)
+- "Back to Walk Through" buttons in PARAGON, Tracking, Magic Morning and Triathlon; Tracking's Today and Yesterday link; Magic Morning's Start button (calls `amswalk://start`); and real figures from Financial Steward, PARAGON and Triathlon (glance files, 16.7). Walk Through is ready; those apps change in their own versions.
+
+### 16.14 Version
+- `project.yml`: MARKETING_VERSION 0.2, CURRENT_PROJECT_VERSION 2. New tests: `HolidayTests`.

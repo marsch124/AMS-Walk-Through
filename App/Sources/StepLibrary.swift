@@ -48,7 +48,9 @@ struct PlanStepRow: View {
         return Text(n == 0 ? "in no list" : (n == 1 ? "in 1 list" : "in \(n) lists"))
             .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
     }
-    private var minutesText: some View { Text("\(step.minutes) min").font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+    private var minutesText: some View {
+        Text("\(step.minutes) min" + (step.repeats.short.isEmpty ? "" : " \u{00B7} " + step.repeats.short)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+    }
     @ViewBuilder private var star: some View {
         if step.must {
             Image(systemName: "star.fill").font(.caption)

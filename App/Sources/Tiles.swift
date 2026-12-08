@@ -42,7 +42,32 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         if demo { for t in TileCatalog.all { readings[t.key] = .sample(t.key, now: AppClock.now) }; updated = AppClock.now }
     }
 
-    func reading(_ key: String) -> TileReading { readings[key] ?? .empty }
+    /// "Example figures" in Settings (0.2): tiles without figures show invented ones, marked "Demo".
+    @Published var examples = UserDefaults.standard.bool(forKey: "tiles.examples") {
+        didSet { UserDefaults.standard.set(examples, forKey: "tiles.examples") }
+    }
+
+    func reading(_ key: String) -> TileReading {
+        let r = readings[key] ?? .empty
+        if !r.hasFigures, examples, !demo { var x = TileReading.sample(key, now: AppClock.now); x.demo = true; x.nothingOpen = false; return x }
+        return r
+    }
+
+    /// Figures his other apps leave in `Documents/Glance/` of this app's iCloud container (0.2; see `GlanceFile`).
+    private func readGlances(now: Date) {
+        let fm = FileManager.default
+        guard let root = fm.url(forUbiquityContainerIdentifier: Store.containerID) else { return }
+        let dir = root.appendingPathComponent("Documents/Glance")
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return }
+        for f in files {
+            let name = f.lastPathComponent
+            if name.hasPrefix("."), name.hasSuffix(".icloud") { try? fm.startDownloadingUbiquitousItem(at: f); continue }
+            guard f.pathExtension == "json", let raw = try? Data(contentsOf: f),
+                  let g = try? JSONDecoder().decode(GlanceFile.self, from: raw), let r = g.reading(now: now) else { continue }
+            if TileCatalog.entry(g.tile)?.source == .app { readings[g.tile] = r }
+        }
+    }
 
     private func refreshPermissions() {
         calendarAllowed = EKEventStore.authorizationStatus(for: .event) == .fullAccess
@@ -81,14 +106,31 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         let ahead = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: dayStart).day ?? 0
         let word = part == .evening ? "tomorrow" : "today"
 
+        readGlances(now: now)
         if calendarAllowed {
             let end = cal.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart
             let found = events.events(matching: events.predicateForEvents(withStart: dayStart, end: end, calendars: nil))
             let list = found.map { DayEvent(title: $0.title ?? "Event", start: $0.startDate, end: $0.endDate, allDay: $0.isAllDay) }
-            readings["calendar"] = TileMaker.calendar(events: list, dayStart: dayStart, dayWord: word, now: now)
+            var r = TileMaker.calendar(events: list, dayStart: dayStart, dayWord: word, now: now)
+            // The 7-day line: events on each of the next seven days, from the tile's day on.
+            r.week = (0..<7).map { i -> Double in
+                guard let a = cal.date(byAdding: .day, value: i, to: dayStart), let b = cal.date(byAdding: .day, value: 1, to: a) else { return 0 }
+                return Double(events.events(matching: events.predicateForEvents(withStart: a, end: b, calendars: nil)).count)
+            }
+            readings["calendar"] = r
         }
         if healthAsked, HKHealthStore.isHealthDataAvailable() {
-            readings["sleep"] = TileMaker.sleep(minutes: await sleepMinutes(day: slotDay), now: now)
+            var r = TileMaker.sleep(minutes: await sleepMinutes(day: slotDay), now: now)
+            if r.hasFigures {
+                // The 7-day line: the last seven nights, oldest first.
+                var nights: [Double] = []
+                for back in (0..<7).reversed() {
+                    let d = cal.date(byAdding: .day, value: -back, to: slotDay) ?? slotDay
+                    nights.append(Double(await sleepMinutes(day: d) ?? 0) / 60)
+                }
+                r.week = nights
+            }
+            readings["sleep"] = r
         }
         if weatherAllowed {
             if place == nil { location.requestLocation() }
@@ -135,7 +177,7 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         var daily: Daily; var hourly: Hourly
     }
     private func weather(at p: CLLocationCoordinate2D, ahead: Int, word: String, now: Date) async -> TileReading? {
-        let address = "https://api.open-meteo.com/v1/forecast?latitude=\(p.latitude)&longitude=\(p.longitude)&hourly=precipitation,snowfall&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2"
+        let address = "https://api.open-meteo.com/v1/forecast?latitude=\(p.latitude)&longitude=\(p.longitude)&hourly=precipitation,snowfall&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=8"
         guard let url = URL(string: address), let (bytes, _) = try? await URLSession.shared.data(from: url),
               let f = try? JSONDecoder().decode(Forecast.self, from: bytes) else { return nil }
         guard (0...1).contains(ahead) else { return nil }
@@ -143,7 +185,10 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard f.daily.temperature_2m_max.count > i, f.daily.temperature_2m_min.count > i, f.hourly.precipitation.count >= (i + 1) * 24 else { return nil }
         let hours = (0..<24).filter { f.hourly.precipitation[i * 24 + $0] >= 0.2 }
         let snow = f.hourly.snowfall.count >= (i + 1) * 24 && hours.contains { f.hourly.snowfall[i * 24 + $0] > 0 }
-        return TileMaker.weather(low: f.daily.temperature_2m_min[i], high: f.daily.temperature_2m_max[i], wetHours: hours, snow: snow, dayWord: word, now: now)
+        var r = TileMaker.weather(low: f.daily.temperature_2m_min[i], high: f.daily.temperature_2m_max[i], wetHours: hours, snow: snow, dayWord: word, now: now)
+        // The 7-day line: the highest temperature of each of the seven days from the tile's day on.
+        r.week = Array(f.daily.temperature_2m_max.dropFirst(i).prefix(7))
+        return r
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -223,16 +268,30 @@ struct TileGraphicView: View {
 struct BoardTile: View {
     var entry: TileEntry
     var reading: TileReading
+    var size: TileSize = .small
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
                 Image(systemName: entry.symbol).font(.caption.weight(.bold))
                 Text(entry.name).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                if reading.demo {
+                    Spacer(minLength: 2)
+                    Text("Demo").font(.caption2.weight(.heavy)).foregroundStyle(entry.colour)
+                        .padding(.horizontal, 5).padding(.vertical, 1).background(.white, in: Capsule())
+                        .accessibilityIdentifier("tile-demo-\(entry.key)")
+                }
             }
             if reading.hasFigures {
-                Text(reading.figure).font(.title3.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.6)
-                Text(reading.line).font(.caption2).lineLimit(2).opacity(0.95)
+                Text(reading.figure).font(size == .large ? .largeTitle.weight(.heavy) : .title3.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(reading.line).font(size == .small ? .caption2 : .footnote).lineLimit(2).opacity(0.95)
                 Spacer(minLength: 2)
+                if size != .small, reading.week.count > 1 {
+                    // The 7-day line on wide and large tiles (0.2).
+                    HStack(alignment: .bottom, spacing: 6) {
+                        TileGraphicView(graphic: .spark(reading.week), colour: .white, track: .clear).frame(maxWidth: .infinity)
+                        Text("7 days").font(.caption2.weight(.semibold)).opacity(0.9)
+                    }
+                }
                 TileGraphicView(graphic: reading.graphic, colour: .white, track: .white.opacity(0.32))
             } else {
                 Spacer(minLength: 0)
@@ -243,7 +302,7 @@ struct BoardTile: View {
         }
         .foregroundStyle(.white)
         .padding(8)
-        .frame(maxWidth: .infinity, minHeight: 112, maxHeight: 112, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: size == .large ? 170 : 112, maxHeight: size == .large ? 170 : 112, alignment: .topLeading)
         .background(entry.colour, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(reading.hasFigures ? "\(entry.name): \(reading.figure), \(reading.line)" : "\(entry.name): no figures yet, opens the app")

@@ -31,6 +31,7 @@ struct ListEditor: View {
     @State private var showPicker = false
     @State private var confirmRemove = false
     @State private var dropping = false
+    @State private var trying = false
 
     init(listID: String, embedded: Bool = false,
          draftIDs: Binding<[String]> = .constant([]), incoming: Binding<[String]> = .constant([]),
@@ -78,6 +79,11 @@ struct ListEditor: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            // iPad: a step dragged from the library may be let go anywhere on the list (0.2).
+            .dropDestination(for: String.self) { ids, _ in
+                ids.forEach { add($0) }
+                return !ids.isEmpty
+            } isTargeted: { dropping = $0 }
 
             if embedded { dropStrip }
             bottom
@@ -107,6 +113,7 @@ struct ListEditor: View {
         .sheet(item: $editingStep) { s in
             StepEditor(step: s, onSavedAsNew: { old, new in replace(old, with: new) })
         }
+        .fullScreenCover(isPresented: $trying) { TryList(name: shownName, steps: store.data.steps(of: draft)) }
         .sheet(isPresented: $showPicker) {
             NavigationStack {
                 StepLibrary(alreadyIn: Set(draft.stepIDs), onPick: { add($0) })
@@ -198,10 +205,9 @@ struct ListEditor: View {
             if removedNote {
                 Text("This list was removed on another device.").font(.footnote.weight(.semibold)).foregroundStyle(Theme.warn)
             }
-            if !embedded {
-                Button { showPicker = true } label: { Label("Add steps", systemImage: "plus") }
-                    .buttonStyle(MainButtonStyle(colour: Theme.plan))
-                    .accessibilityIdentifier("list-add-steps")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.gap) { addButton; tryButton }
+                VStack(spacing: Theme.gap) { addButton; tryButton }
             }
             // Side by side when both fit on one line each; one under the other when not (the iPad's middle column).
             ViewThatFits(in: .horizontal) {
@@ -209,6 +215,21 @@ struct ListEditor: View {
                 VStack(spacing: Theme.gap) { duplicateButton; removeButton }
             }
         }
+    }
+
+    @ViewBuilder private var addButton: some View {
+        if !embedded {
+            Button { showPicker = true } label: { Label("Add steps", systemImage: "plus").lineLimit(1).fixedSize() }
+                .buttonStyle(MainButtonStyle(colour: Theme.plan))
+                .accessibilityIdentifier("list-add-steps")
+        }
+    }
+    /// Walk the list as it stands now, without saving anything and without opening any app (0.2).
+    private var tryButton: some View {
+        Button { trying = true } label: { Label("Try it", systemImage: "play.fill").lineLimit(1).fixedSize() }
+            .buttonStyle(MainButtonStyle(colour: Theme.today))
+            .disabled(stepCount == 0)
+            .accessibilityIdentifier("list-try")
     }
 
     private var duplicateButton: some View {
@@ -314,5 +335,64 @@ struct ListEditor: View {
         let copy = WalkList(name: shownName + " copy", part: draft.part, stepIDs: draft.stepIDs)
         store.save(list: copy)
         onOpenList(copy.id)
+    }
+}
+
+
+/// "Try it" (0.2): the list's step cards one after another, as the walk-through will show them.
+/// Nothing is saved and no app is opened.
+struct TryList: View {
+    let name: String
+    let steps: [Step]
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @State private var at = 0
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: Theme.gap) {
+                Text("Trying it out \u{00B7} nothing is saved, no app opens").font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.ink(Theme.today, scheme)).accessibilityIdentifier("try-note")
+                if at < steps.count {
+                    let s = steps[at], c = s.shownColour
+                    let left = steps.dropFirst(at).reduce(0) { $0 + max(0, $1.minutes) }
+                    VStack(spacing: 8) {
+                        Text("Step \(at + 1) of \(steps.count) \u{00B7} about \(left) min left").font(.footnote.weight(.semibold)).opacity(0.92)
+                        Image(systemName: s.shownSymbol).font(.system(size: 42, weight: .semibold))
+                            .frame(width: 88, height: 88).background(.white.opacity(0.22), in: Circle())
+                        Text(s.title).font(.largeTitle.weight(.heavy)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
+                        if !s.line.isEmpty { Text(s.line).font(.title3).multilineTextAlignment(.center) }
+                        if !s.must { Text("Optional \u{00B7} left out of the Short version").font(.footnote).opacity(0.9) }
+                        Spacer(minLength: 10)
+                        Text(s.openWords).font(.title3.weight(.bold)).foregroundStyle(c)
+                            .frame(maxWidth: .infinity).padding(.vertical, 13)
+                            .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .foregroundStyle(.white).padding(14)
+                    .frame(maxWidth: 560, minHeight: 420)
+                    .background(c, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                } else {
+                    VStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 54)).foregroundStyle(Theme.done)
+                        Text("That was \u{201C}\(name)\u{201D}").font(.title2.weight(.heavy))
+                        Text("\(Words.steps(steps.count)) \u{00B7} about \(steps.reduce(0) { $0 + max(0, $1.minutes) }) min").font(.title3)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 300)
+                }
+                HStack(spacing: Theme.gap) {
+                    Button { at = max(0, at - 1) } label: { Label("Back", systemImage: "chevron.left") }
+                        .buttonStyle(MainButtonStyle(colour: Theme.settings)).disabled(at == 0)
+                    Button { at = min(steps.count, at + 1) } label: { Label("Next", systemImage: "chevron.right") }
+                        .buttonStyle(MainButtonStyle(colour: Theme.today)).disabled(at >= steps.count)
+                        .keyboardShortcut(.space, modifiers: []).accessibilityIdentifier("try-next")
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(Theme.edge)
+            .frame(maxWidth: .infinity)
+            .background(Theme.page(scheme).ignoresSafeArea())
+            .navigationTitle("Try \u{201C}\(name)\u{201D}").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("try-done") } }
+        }
     }
 }

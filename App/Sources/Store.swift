@@ -181,6 +181,11 @@ final class Store: ObservableObject {
         switch readShared() {
         case .read(let shared):
             // Merge, never a blind replace: anything this device changed that is not saved yet stays.
+            // After an empty start the shared file's week plan and board win over anything made here meanwhile.
+            if startedEmpty {
+                data.week = shared.week; data.board = shared.board
+                startedEmpty = false
+            }
             data = WalkData.merged(data, shared)
             lastSynced = Date()
             let first = !sharedLoaded
@@ -197,20 +202,45 @@ final class Store: ObservableObject {
             if !inCloud || isTestRun {
                 sharedLoaded = true; fileState = .ready
             } else if data.holdsNothing {
-                // A device with nothing on it: "there is no file" is never decided by a timer or by iCloud's first
-                // (often empty) answer. It stays "looking" until the file shows up, or the person says there is none.
-                fileState = .looking
+                // A device with nothing on it. 0.1 stayed "looking" here until the person pressed "Start without waiting"
+                // (seen on his iPhone and iPad, 8 Dec 2026). Going on is safe: a device holding nothing never writes
+                // (`saveNow`), every later save merges with the shared file when it turns up, and the watcher keeps
+                // looking. So: ready once iCloud has listed the folder, or after 10 seconds.
+                if watcher?.cloudListIsKnown == true || Date().timeIntervalSince(startedLooking) > 10 {
+                    sharedLoaded = true; fileState = .ready
+                    // Ready for the screens, but nothing is written until iCloud has said what exists (see saveNow).
+                    startedEmpty = true
+                } else {
+                    fileState = .looking
+                    scheduleLookAgain()
+                }
             } else if watcher?.cloudListIsKnown == true || Date().timeIntervalSince(startedLooking) > 45 {
                 // This device HOLDS records and iCloud lists no file: writing them cannot destroy anything.
                 sharedLoaded = true; fileState = .ready
                 scheduleSave()
             } else {
                 fileState = .looking
+                scheduleLookAgain()
             }
         }
         mergeConflictCopies()
         refreshCopies()
         refreshCloudState()
+    }
+
+    private var lookAgain: Task<Void, Never>?
+    /// This device went on without having read the shared file (it held nothing). Until iCloud has listed its folder,
+    /// nothing is written: a whole week plan or board made here must never replace the real one (second review, 0.2).
+    private var startedEmpty = false
+    /// While looking, looks once more after 11 seconds (no iCloud event may come when there is no file at all).
+    private func scheduleLookAgain() {
+        guard lookAgain == nil else { return }
+        lookAgain = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 11_000_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.lookAgain = nil
+            if self.fileState == .looking { self.load() }
+        }
     }
 
     /// The person says there is nothing from before (only offered after iCloud has had its time to answer).
@@ -330,6 +360,16 @@ final class Store: ObservableObject {
         guard sharedLoaded else { waitingToShare = true; refreshCloudState(); return }
         // A file that holds nothing is never written: it could only ever replace something.
         guard !data.holdsNothing else { refreshCloudState(); return }
+        // Not on this device yet, but iCloud has it (or has not said yet, after an empty start): fetch first, write later.
+        if inCloud, !FileManager.default.fileExists(atPath: dataURL.path) {
+            let standIn = dataURL.deletingLastPathComponent().appendingPathComponent("." + dataURL.lastPathComponent + ".icloud")
+            let cloudHas = FileManager.default.fileExists(atPath: standIn.path) || watcher?.cloudHasFile == true
+            let unknown = startedEmpty && watcher?.cloudListIsKnown != true
+            if cloudHas || unknown {
+                try? FileManager.default.startDownloadingUbiquitousItem(at: dataURL)
+                waitingToShare = true; retrySoon(); refreshCloudState(); return
+            }
+        }
         // iCloud has a newer version that is not on this device yet: fetch it first, write afterwards.
         guard sharedIsLocal else {
             try? FileManager.default.startDownloadingUbiquitousItem(at: dataURL)

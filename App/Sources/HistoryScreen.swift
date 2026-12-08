@@ -1,5 +1,7 @@
 import SwiftUI
 import WalkCore
+import CoreTransferable
+import UniformTypeIdentifiers
 
 /// The History tab: a month of mornings and evenings, one mark each, and what was skipped most.
 /// No counters, no streaks: a missed slot is just one grey mark.
@@ -8,6 +10,9 @@ struct HistoryScreen: View {
     @Environment(\.colorScheme) private var scheme
     @State private var shownMonth = AppClock.now
     @State private var openDay: DayItem?
+    /// Month or Year (0.2).
+    @State private var year = false
+    @State private var toOptional: SkippedStep?
 
     private let cal = Calendar.current
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
@@ -22,8 +27,12 @@ struct HistoryScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.gap) {
-                    monthCard
+                    Picker("Show", selection: $year) { Text("Month").tag(false); Text("Year").tag(true) }
+                        .pickerStyle(.segmented).accessibilityIdentifier("history-span")
+                    if year { yearCard } else { monthCard }
+                    minutesCard
                     skippedCard
+                    exportRow
                 }
                 .padding(Theme.edge)
                 .frame(maxWidth: 640)
@@ -35,6 +44,13 @@ struct HistoryScreen: View {
         }
         .accessibilityIdentifier("history-screen")
         .sheet(item: $openDay) { item in DaySheet(day: item.id) }
+        .confirmationDialog("Make \u{201C}\(toOptional?.title ?? "")\u{201D} optional?", isPresented: Binding(get: { toOptional != nil }, set: { if !$0 { toOptional = nil } }),
+                            titleVisibility: .visible) {
+            Button("Make it optional") {
+                if let id = toOptional?.stepID, var st = store.data.step(id) { st.must = false; store.save(step: st) }
+                toOptional = nil
+            }
+        } message: { Text("It stays in its lists, but the Short version leaves it out.") }
     }
 
     // MARK: Month
@@ -126,6 +142,100 @@ struct HistoryScreen: View {
         HStack(spacing: 3) { MarkView(mark: m); Text(word).font(.caption).foregroundStyle(.secondary) }
     }
 
+    // MARK: Year (0.2)
+
+    private var yearCard: some View {
+        let y = cal.component(.year, from: shownMonth)
+        return VStack(spacing: 4) {
+            HStack {
+                Button { if let d = cal.date(byAdding: .year, value: -1, to: shownMonth) { shownMonth = d } } label: { wordButton("\u{2039} \(y - 1)") }
+                Spacer()
+                Text(String(y)).font(.headline).foregroundStyle(Theme.ink(Theme.history, scheme)).accessibilityIdentifier("history-year-title")
+                Spacer()
+                if y < cal.component(.year, from: AppClock.now) {
+                    Button { if let d = cal.date(byAdding: .year, value: 1, to: shownMonth) { shownMonth = d } } label: { wordButton("\(y + 1) \u{203A}") }
+                } else { wordButton("2000 \u{203A}").hidden() }
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 6)], spacing: 6) {
+                ForEach(1...12, id: \.self) { m in
+                    if let first = cal.date(from: DateComponents(year: y, month: m, day: 1)) { smallMonth(first) }
+                }
+            }
+            key
+        }
+        .padding(Theme.edge)
+        .background(Theme.wash(Theme.history, scheme), in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+    }
+
+    /// One month as tiny squares: green = all ticked, amber = some, grey = skipped (both parts of the day together).
+    private func smallMonth(_ first: Date) -> some View {
+        let ds = History.month(store.data, containing: first, today: AppClock.now)
+        let blanks = (ds.first?.weekday ?? 1) - 1
+        return Button { shownMonth = first; year = false } label: {
+            VStack(spacing: 2) {
+                Text(Self.format(first, "LLL")).font(.caption.weight(.bold)).foregroundStyle(Theme.ink(Theme.history, scheme))
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(9), spacing: 2), count: 7), spacing: 2) {
+                    ForEach(0..<blanks, id: \.self) { _ in Color.clear.frame(width: 9, height: 9) }
+                    ForEach(ds) { d in
+                        RoundedRectangle(cornerRadius: 2).fill(Self.dayColour(d)).frame(width: 9, height: 9)
+                    }
+                }
+            }
+            .padding(4)
+            .background(Theme.card(scheme).opacity(0.7), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+    static func dayColour(_ d: MonthDay) -> Color {
+        let marks = [d.morning, d.evening].filter { $0 != .none }
+        if marks.isEmpty { return Color.secondary.opacity(0.12) }
+        if marks.allSatisfy({ $0 == .full }) { return Theme.done }
+        if marks.allSatisfy({ $0 == .skipped }) { return Theme.skipped }
+        return Theme.part
+    }
+
+    // MARK: Minutes per week (0.2)
+
+    private var minutesCard: some View {
+        let weeks = History.minutesPerWeek(store.data, today: AppClock.now)
+        let top = max(10, weeks.compactMap(\.minutes).max() ?? 10)
+        let c = Theme.history
+        return VStack(alignment: .leading, spacing: 4) {
+            PartHeading(text: "Minutes per walk-through \u{00B7} by week", colour: c)
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(weeks, id: \.monday) { w in
+                    VStack(spacing: 2) {
+                        Text(w.minutes.map { "\($0)" } ?? "\u{2013}").font(.caption.weight(.bold)).foregroundStyle(Theme.ink(c, scheme))
+                        RoundedRectangle(cornerRadius: 4).fill(w.minutes == nil ? Color.secondary.opacity(0.15) : c)
+                            .frame(height: max(4, 54 * CGFloat(w.minutes ?? 0) / CGFloat(top)))
+                        Text(TodayScreen.dayWords(w.monday).split(separator: " ").dropFirst().joined(separator: " ")).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            Text("Average from start to the end, finished walk-throughs only. Each bar is a week from Monday.").font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(Theme.edge)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.wash(c, scheme), in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("history-minutes")
+    }
+
+    // MARK: Save as a file (0.2)
+
+    @ViewBuilder private var exportRow: some View {
+        if hasHistory {
+            ShareLink(item: HistoryFile(text: History.csv(store.data)), preview: SharePreview("Walk Through history.csv")) {
+                Label("Save History as a file", systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(MainButtonStyle(colour: Theme.history))
+            .accessibilityIdentifier("history-export")
+            Text("A spreadsheet file: every step of every walk-through, with skip reasons and notes.").font(.caption).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     // MARK: Skipped most
 
     private var skippedCard: some View {
@@ -143,6 +253,20 @@ struct HistoryScreen: View {
                         Text(s.title).font(.body)
                         Spacer(minLength: 4)
                         Text(s.times == 1 ? "1 time" : "\(s.times) times").font(.subheadline).foregroundStyle(Theme.ink(c, scheme))
+                    }
+                    // A hint for a step skipped often (0.2): make it optional, or take it out in Plan.
+                    if s.times >= 3, let st = store.data.step(s.stepID) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "lightbulb.fill").font(.caption).foregroundStyle(Theme.part)
+                            Text(st.must ? "Often skipped: make it optional?" : "Often skipped, already optional: take it out in Plan?")
+                                .font(.footnote).foregroundStyle(.secondary)
+                            Spacer(minLength: 4)
+                            if st.must {
+                                Button("Make optional") { toOptional = s }.font(.footnote.weight(.bold)).foregroundStyle(Theme.ink(c, scheme))
+                                    .accessibilityIdentifier("history-make-optional")
+                            }
+                        }
+                        .padding(.leading, 44)
                     }
                 }
             }
@@ -240,7 +364,10 @@ private struct DaySheet: View {
         let e = AppCatalog.entry(r.app)
         return HStack(spacing: 8) {
             IconBadge(symbol: e?.symbol ?? AppCatalog.plainSymbol, colour: Color(hex: e?.hex ?? AppCatalog.plainHex), size: 30)
-            Text(r.title).font(.body)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(r.title + (r.extra ? " \u{00B7} today only" : "")).font(.body)
+                if !r.note.isEmpty { Text("\u{201C}" + r.note + "\u{201D}").font(.footnote).foregroundStyle(.secondary) }
+            }
             Spacer(minLength: 4)
             switch r.state {
             case .done:
@@ -249,12 +376,25 @@ private struct DaySheet: View {
                 Text("ticked by itself").font(.footnote).foregroundStyle(.secondary)
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.done)
             case .skipped:
-                Text("skipped").font(.footnote).foregroundStyle(.secondary)
+                Text(r.reason.isEmpty ? "skipped" : "skipped \u{00B7} " + r.reason).font(.footnote).foregroundStyle(.secondary)
                 Image(systemName: "arrow.right.circle.fill").foregroundStyle(Theme.skipped)
             case .open:
                 Text("not reached").font(.footnote).foregroundStyle(.secondary)
                 Image(systemName: "circle.dotted").foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+
+/// The History as a .csv file for "Save History as a file" (0.2).
+struct HistoryFile: Transferable {
+    let text: String
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .commaSeparatedText) { f in
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Walk Through history.csv")
+            try f.text.data(using: .utf8)?.write(to: url, options: .atomic)
+            return SentTransferredFile(url)
         }
     }
 }

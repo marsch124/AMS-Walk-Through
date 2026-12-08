@@ -46,20 +46,70 @@ public struct Step: Record {
     /// SF Symbol and colour (hex without #) for a step without a catalog app; "" = taken from the catalog.
     public var symbol: String
     public var colour: String
+    /// How often the step is in its walk-throughs (0.2): every time, even or odd weeks, or the first of its weekday in a month.
+    public var repeats: StepRepeat
 
     public init(id: String = newID("step"), title: String = "", line: String = "", app: String = "", link: String = "",
-                must: Bool = true, minutes: Int = 1, tile: String = "", symbol: String = "", colour: String = "", now: Date = .stamp) {
+                must: Bool = true, minutes: Int = 1, tile: String = "", symbol: String = "", colour: String = "",
+                repeats: StepRepeat = .always, now: Date = .stamp) {
         self.id = id; meta = Meta(now: now); self.title = title; self.line = line; self.app = app; self.link = link
-        self.must = must; self.minutes = minutes; self.tile = tile; self.symbol = symbol; self.colour = colour
+        self.must = must; self.minutes = minutes; self.tile = tile; self.symbol = symbol; self.colour = colour; self.repeats = repeats
     }
-    enum CodingKeys: String, CodingKey { case id, meta, title, line, app, link, must, minutes, tile, symbol, colour }
+    enum CodingKeys: String, CodingKey { case id, meta, title, line, app, link, must, minutes, tile, symbol, colour, repeats }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         meta = try c.get(.meta, Meta(now: Date(timeIntervalSince1970: 0)))
         title = try c.get(.title, ""); line = try c.get(.line, ""); app = try c.get(.app, ""); link = try c.get(.link, "")
         must = try c.get(.must, true); minutes = try c.get(.minutes, 1); tile = try c.get(.tile, "")
-        symbol = try c.get(.symbol, ""); colour = try c.get(.colour, "")
+        symbol = try c.get(.symbol, ""); colour = try c.get(.colour, ""); repeats = try c.get(.repeats, .always)
+    }
+}
+
+/// How often a step comes up. Weeks are counted the ISO way (week 1 holds the year's first Thursday).
+public enum StepRepeat: String, Codable, CaseIterable, Identifiable {
+    case always, evenWeeks, oddWeeks, monthFirst
+    public var id: String { rawValue }
+    public init(from decoder: Decoder) throws {
+        self = StepRepeat(rawValue: (try? decoder.singleValueContainer().decode(String.self)) ?? "") ?? .always
+    }
+    public var words: String {
+        switch self {
+        case .always: return "Every time"
+        case .evenWeeks: return "Every other week (A)"
+        case .oddWeeks: return "Every other week (B)"
+        case .monthFirst: return "First in the month"
+        }
+    }
+    /// Short words for a row: "" for every time.
+    public var short: String {
+        switch self {
+        case .always: return ""
+        case .evenWeeks, .oddWeeks: return "every other week"
+        case .monthFirst: return "1st in month"
+        }
+    }
+    /// Weeks since Monday 1 Jan 2001.
+    public static func weekCount(_ d: Date, calendar: Calendar = .current) -> Int {
+        let start = calendar.date(from: DateComponents(year: 2001, month: 1, day: 1)) ?? Date(timeIntervalSince1970: 978_307_200)
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: d)).day ?? 0
+        return Int((Double(days) / 7).rounded(.down))
+    }
+    /// The "every other week" that includes the week of `d`.
+    public static func everyOther(startingWeekOf d: Date, calendar: Calendar = .current) -> StepRepeat {
+        weekCount(d, calendar: calendar) % 2 == 0 ? .evenWeeks : .oddWeeks
+    }
+    /// Is the step in a walk-through on this day ("2026-12-08")?
+    public func isDue(day: String, calendar: Calendar = .current) -> Bool {
+        guard self != .always, let d = Day.date(day, calendar: calendar) else { return true }
+        switch self {
+        case .always: return true
+        case .evenWeeks, .oddWeeks:
+            // Weeks counted on from Monday 1 Jan 2001, so "every other week" never comes twice in a row at New Year
+            // (an ISO year with week 53 would). Week A = an even count.
+            return (StepRepeat.weekCount(d, calendar: calendar) % 2 == 0) == (self == .evenWeeks)
+        case .monthFirst: return calendar.component(.day, from: d) <= 7
+        }
     }
 }
 
@@ -128,14 +178,20 @@ public struct WeekPlan: Codable, Equatable {
     public var times: [String: Int]
     /// Slot keys whose reminder is switched off.
     public var quiet: [String]
+    /// Away: no walk-throughs and no reminders on these days, and History leaves them blank (0.2).
+    public var away: [AwaySpan]
+    /// Swedish public holidays walk Sunday's lists (0.2; on unless switched off).
+    public var holidaysAsSunday: Bool
     public var modifiedAt: Date
-    public init(lists: [String: String] = [:], times: [String: Int] = [:], quiet: [String] = [], modifiedAt: Date = Date(timeIntervalSince1970: 0)) {
-        self.lists = lists; self.times = times; self.quiet = quiet; self.modifiedAt = modifiedAt
+    public init(lists: [String: String] = [:], times: [String: Int] = [:], quiet: [String] = [], away: [AwaySpan] = [],
+                holidaysAsSunday: Bool = true, modifiedAt: Date = Date(timeIntervalSince1970: 0)) {
+        self.lists = lists; self.times = times; self.quiet = quiet; self.away = away; self.holidaysAsSunday = holidaysAsSunday; self.modifiedAt = modifiedAt
     }
-    enum CodingKeys: String, CodingKey { case lists, times, quiet, modifiedAt }
+    enum CodingKeys: String, CodingKey { case lists, times, quiet, away, holidaysAsSunday, modifiedAt }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         lists = try c.get(.lists, [:]); times = try c.get(.times, [:]); quiet = try c.get(.quiet, [])
+        away = try c.get(.away, []); holidaysAsSunday = try c.get(.holidaysAsSunday, true)
         modifiedAt = try c.get(.modifiedAt, Date(timeIntervalSince1970: 0))
     }
     public static let defaultMorning = 7 * 60
@@ -143,17 +199,68 @@ public struct WeekPlan: Codable, Equatable {
     public func listID(_ slot: Slot) -> String? { lists[slot.key] }
     public func time(_ slot: Slot) -> Int { times[slot.key] ?? (slot.part == .morning ? WeekPlan.defaultMorning : WeekPlan.defaultEvening) }
     public func reminds(_ slot: Slot) -> Bool { lists[slot.key] != nil && !quiet.contains(slot.key) }
+    /// Is this day ("2026-12-24") inside an away span?
+    public func isAway(_ day: String) -> AwaySpan? { away.first { $0.contains(day) } }
+    /// Copies one day's two places (list, time, quiet) to other days.
+    public mutating func copy(day from: Int, to days: [Int]) {
+        for d in days where d != from {
+            for part in PartOfDay.allCases {
+                let a = Slot(from, part).key, b = Slot(d, part).key
+                lists[b] = lists[a]; times[b] = times[a]
+                quiet.removeAll { $0 == b }; if quiet.contains(a) { quiet.append(b) }
+            }
+        }
+    }
+}
+
+/// Days away, both ends included ("2026-12-20" to "2027-01-06").
+public struct AwaySpan: Codable, Equatable, Hashable, Identifiable {
+    public var from: String
+    public var to: String
+    public var id: String { from + "_" + to }
+    public init(from: String, to: String) { self.from = min(from, to); self.to = max(from, to) }
+    public func contains(_ day: String) -> Bool { day >= from && day <= to }
 }
 
 /// The tiles on the Board, in his order. The newest whole board wins between devices.
 public struct BoardPlan: Codable, Equatable {
+    /// The morning Board (and the only one before 0.2).
     public var tiles: [String]
+    /// The evening Board (0.2); nil = the same tiles as the morning one.
+    public var evening: [String]?
+    /// Tile key → "small", "wide" or "large" (0.2); missing = small.
+    public var sizes: [String: String]
     public var modifiedAt: Date
-    public init(tiles: [String] = TileCatalog.all.map(\.key), modifiedAt: Date = Date(timeIntervalSince1970: 0)) { self.tiles = tiles; self.modifiedAt = modifiedAt }
-    enum CodingKeys: String, CodingKey { case tiles, modifiedAt }
+    public init(tiles: [String] = TileCatalog.all.map(\.key), evening: [String]? = nil, sizes: [String: String] = [:], modifiedAt: Date = Date(timeIntervalSince1970: 0)) {
+        self.tiles = tiles; self.evening = evening; self.sizes = sizes; self.modifiedAt = modifiedAt
+    }
+    enum CodingKeys: String, CodingKey { case tiles, evening, sizes, modifiedAt }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
-        tiles = try c.get(.tiles, TileCatalog.all.map(\.key)); modifiedAt = try c.get(.modifiedAt, Date(timeIntervalSince1970: 0))
+        tiles = try c.get(.tiles, TileCatalog.all.map(\.key)); evening = try c.opt(.evening); sizes = try c.get(.sizes, [:])
+        modifiedAt = try c.get(.modifiedAt, Date(timeIntervalSince1970: 0))
+    }
+    public func tiles(_ part: PartOfDay) -> [String] { part == .evening ? (evening ?? tiles) : tiles }
+    public mutating func set(_ part: PartOfDay, _ keys: [String]) { if part == .evening { evening = keys } else { tiles = keys } }
+    public func size(_ key: String) -> TileSize { TileSize(rawValue: sizes[key] ?? "") ?? .small }
+}
+
+/// How much room a tile takes on the Board: a third, two thirds, or the whole row (taller).
+public enum TileSize: String, CaseIterable, Identifiable {
+    case small, wide, large
+    public var id: String { rawValue }
+    public var columns: Int { self == .small ? 1 : self == .wide ? 2 : 3 }
+    public var words: String { self == .small ? "Small" : self == .wide ? "Wide" : "Large" }
+    /// Rows of tiles in his order: each row holds `perRow` columns; a tile that does not fit starts the next row.
+    public static func rows(_ keys: [String], size: (String) -> TileSize, perRow: Int = 3) -> [[String]] {
+        var out: [[String]] = [], row: [String] = [], used = 0
+        for k in keys {
+            let n = min(perRow, size(k).columns * max(1, perRow / 3))
+            if used + n > perRow, !row.isEmpty { out.append(row); row = []; used = 0 }
+            row.append(k); used += n
+        }
+        if !row.isEmpty { out.append(row) }
+        return out
     }
 }
 
@@ -179,13 +286,23 @@ public struct StepResult: Codable, Equatable, Identifiable {
     public var title: String
     public var app: String
     public var state: StepState
+    /// A short note after Done ("what I did"), shown in History (0.2).
+    public var note: String
+    /// Why it was skipped: "no time", "not needed", "later" or "" (0.2).
+    public var reason: String
+    /// Added for this day only, not in the list (0.2).
+    public var extra: Bool
     public var id: String { stepID }
-    public init(stepID: String, title: String, app: String, state: StepState = .open) { self.stepID = stepID; self.title = title; self.app = app; self.state = state }
-    enum CodingKeys: String, CodingKey { case stepID, title, app, state }
+    public init(stepID: String, title: String, app: String, state: StepState = .open, note: String = "", reason: String = "", extra: Bool = false) {
+        self.stepID = stepID; self.title = title; self.app = app; self.state = state; self.note = note; self.reason = reason; self.extra = extra
+    }
+    enum CodingKeys: String, CodingKey { case stepID, title, app, state, note, reason, extra }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         stepID = try c.get(.stepID, ""); title = try c.get(.title, ""); app = try c.get(.app, ""); state = try c.get(.state, .open)
+        note = try c.get(.note, ""); reason = try c.get(.reason, ""); extra = try c.get(.extra, false)
     }
+    public static let reasons = ["no time", "not needed", "later"]
 }
 
 /// One walk-through of one slot on one day. id = "2026-12-08-e": one per day and part, so two devices meet in it.
@@ -203,20 +320,22 @@ public struct RunRecord: Record {
     public var short: Bool
     public var startedAt: Date
     public var endedAt: Date?
+    /// Pressed "Pause": the walk-through stays on offer to carry on later, also after its time (0.2).
+    public var paused: Bool
     public init(day: String, part: PartOfDay, listID: String, listName: String, results: [StepResult], short: Bool = false, now: Date = .stamp) {
         id = RunRecord.id(day: day, part: part); meta = Meta(now: now)
         self.day = day; self.part = part; self.listID = listID; self.listName = listName; self.results = results; self.short = short
-        startedAt = now; endedAt = nil
+        startedAt = now; endedAt = nil; paused = false
     }
     public static func id(day: String, part: PartOfDay) -> String { "\(day)-\(part.letter)" }
-    enum CodingKeys: String, CodingKey { case id, meta, day, part, listID, listName, results, short, startedAt, endedAt }
+    enum CodingKeys: String, CodingKey { case id, meta, day, part, listID, listName, results, short, startedAt, endedAt, paused }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         meta = try c.get(.meta, Meta(now: Date(timeIntervalSince1970: 0)))
         day = try c.get(.day, ""); part = try c.get(.part, .evening); listID = try c.get(.listID, ""); listName = try c.get(.listName, "")
         results = try c.get(.results, []); short = try c.get(.short, false)
-        startedAt = try c.get(.startedAt, meta.createdAt); endedAt = try c.opt(.endedAt)
+        startedAt = try c.get(.startedAt, meta.createdAt); endedAt = try c.opt(.endedAt); paused = try c.get(.paused, false)
     }
     public var ticked: Int { results.filter { $0.state.isTicked }.count }
     public var skipped: Int { results.filter { $0.state == .skipped }.count }
@@ -226,7 +345,7 @@ public struct RunRecord: Record {
 // MARK: - The whole file
 
 public struct WalkData: Codable, Equatable {
-    public static let currentFormat = 1
+    public static let currentFormat = 2
     public var format: Int
     public var steps: [Step]
     public var lists: [WalkList]
@@ -277,6 +396,10 @@ public struct WalkData: Codable, Equatable {
     public func list(_ id: String?) -> WalkList? { guard let id else { return nil }; return lists.first { $0.id == id && !$0.isRemoved } }
     /// The steps of a list, in order; a step removed from the library is left out.
     public func steps(of list: WalkList) -> [Step] { list.stepIDs.compactMap { step($0) } }
+    /// The steps of a list that are due on that day (a step for even weeks is left out in an odd week).
+    public func steps(of list: WalkList, on day: String, calendar: Calendar = .current) -> [Step] {
+        steps(of: list).filter { $0.repeats.isDue(day: day, calendar: calendar) }
+    }
     public func run(day: String, part: PartOfDay) -> RunRecord? { runs.first { $0.id == RunRecord.id(day: day, part: part) && !$0.isRemoved } }
     /// In how many lists a step is used (shown before it is removed from the library).
     public func listsUsing(_ stepID: String) -> [WalkList] { liveLists.filter { $0.stepIDs.contains(stepID) } }

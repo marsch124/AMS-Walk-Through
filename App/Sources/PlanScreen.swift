@@ -125,6 +125,9 @@ struct PlanScreen: View {
             PartHeading(text: "Week", colour: Theme.plan).lineLimit(1)
             WeekGridView(selectedListID: selected, onOpenList: { open($0) })
                 .planCard()
+            Text("Tap a day's name to copy it to other days.").font(.caption).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            AwayAndHolidays()
         }
     }
 
@@ -132,18 +135,24 @@ struct PlanScreen: View {
         VStack(spacing: 4) {
             HStack {
                 PartHeading(text: "Lists", colour: Theme.plan).lineLimit(1)
+                Menu {
+                    ForEach(ReadyMade.all) { r in
+                        Button { addReadyMade(r) } label: { Label(r.name + " \u{00B7} " + Words.steps(r.steps.count), systemImage: r.part.symbol) }
+                    }
+                } label: { Label("Ready-made", systemImage: "wand.and.stars").font(.subheadline.weight(.semibold)) }
+                    .buttonStyle(.bordered).tint(Theme.plan).controlSize(.small)
+                    .accessibilityIdentifier("plan-ready-made")
                 Button { newList() } label: { Label("New list", systemImage: "plus").font(.subheadline.weight(.semibold)) }
                     .buttonStyle(.borderedProminent).tint(Theme.plan).controlSize(.small)
                     .accessibilityIdentifier("plan-new-list")
             }
             ForEach(store.data.liveLists.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) { l in
-                if sizeClass == .regular {
-                    Button { open(l.id) } label: { listRow(l) }
-                        .buttonStyle(.plain).accessibilityIdentifier("plan-list-\(l.id)")
-                } else {
-                    Button { open(l.id) } label: { listRow(l) }
-                        .buttonStyle(.plain).accessibilityIdentifier("plan-list-\(l.id)")
-                }
+                Button { open(l.id) } label: { listRow(l) }
+                    .buttonStyle(.plain).accessibilityIdentifier("plan-list-\(l.id)")
+                    // Touch and hold a list: Duplicate in one tap (0.2).
+                    .contextMenu {
+                        Button { duplicate(l) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+                    }
             }
         }
     }
@@ -193,6 +202,31 @@ struct PlanScreen: View {
         }
     }
 
+    private func duplicate(_ l: WalkList) {
+        let copy = WalkList(name: (l.name.isEmpty ? "Untitled list" : l.name) + " copy", part: l.part, stepIDs: l.stepIDs)
+        store.save(list: copy)
+        open(copy.id)
+    }
+
+    /// A ready-made list (0.2): its steps come from the library, missing ones are added from the examples.
+    private func addReadyMade(_ r: ReadyMade) {
+        let examples = WalkData.examples()
+        var ids: [String] = []
+        for sid in r.steps {
+            guard let ex = examples.step(sid) else { continue }
+            // Already in the library (same app, page and words)? Use that one.
+            if let have = store.data.liveSteps.first(where: { $0.id == sid || ($0.app == ex.app && $0.link == ex.link && $0.title == ex.title && $0.line == ex.line) }) {
+                ids.append(have.id)
+            } else {
+                var n = ex; n.id = newID("step"); n.meta = Meta()
+                store.save(step: n); ids.append(n.id)
+            }
+        }
+        let l = WalkList(name: r.name, part: r.part, stepIDs: ids)
+        store.save(list: l)
+        open(l.id)
+    }
+
     private func applySwitch() {
         if let n = switchNew, n.id == switchTo { newDraft = n }
         switchNew = nil
@@ -207,4 +241,20 @@ struct PlanScreen: View {
         // With unsaved changes open, the draft on screen must stay until the person has answered.
         if pending != nil { switchNew = l; switchTo = l.id; askSwitch = true } else { newDraft = l; open(l.id) }
     }
+}
+
+
+/// Ready-made lists (0.2): Workday, Weekend, Travel day — built from the example steps.
+struct ReadyMade: Identifiable {
+    let name: String
+    let part: PartOfDay
+    let steps: [String]
+    var id: String { name }
+    static let all = [
+        ReadyMade(name: "Workday evening", part: .evening, steps: ["step_habits", "step_tasks", "step_cal", "step_diary", "step_night"]),
+        ReadyMade(name: "Workday morning", part: .morning, steps: ["step_weather", "step_caltoday", "step_training", "step_tasks"]),
+        ReadyMade(name: "Weekend morning", part: .morning, steps: ["step_weather", "step_caltoday", "step_reading"]),
+        ReadyMade(name: "Weekend evening", part: .evening, steps: ["step_habits", "step_inbox", "step_seed", "step_diary", "step_night"]),
+        ReadyMade(name: "Travel day", part: .morning, steps: ["step_weather", "step_caltoday", "step_parcels", "step_tasks"]),
+    ]
 }

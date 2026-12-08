@@ -10,6 +10,7 @@ struct SettingsScreen: View {
     @State private var remindersOn = ReminderCenter.isOn
     @State private var remindersDenied = false
     @State private var copyNote = ""
+    @State private var nudge = ReminderCenter.nudgeOn
 
     var body: some View {
         NavigationStack {
@@ -92,7 +93,12 @@ struct SettingsScreen: View {
                 note("Notifications are switched off for Walk Through in the \(Device.name)'s Settings.")
                     .foregroundStyle(Theme.ink(Theme.warn, scheme))
             }
-            note("This \(Device.name) only. The times are set per place in Plan.")
+            row("bell.and.waves.left.and.right.fill", Color(hex: "D9506E"), "Second nudge after 20 min", "Only when the walk-through has not started") {
+                Toggle("Second nudge", isOn: Binding(get: { nudge }, set: { v in
+                    nudge = v; UserDefaults.standard.set(v, forKey: "reminders.nudge"); ReminderCenter.replan(store.data)
+                })).labelsHidden().tint(Color(hex: "D9506E")).accessibilityIdentifier("settings-nudge")
+            }
+            note("This \(Device.name) only. The times are set per place in Plan. Mornings ring a rising chime, evenings a soft falling one. Press and hold a reminder for \"Later: 10, 30 or 60 min\". Tapping a reminder starts step 1.")
         }
     }
 
@@ -125,6 +131,13 @@ struct SettingsScreen: View {
     private var otherTiles: some View {
         card("Tiles from other apps") {
             row("square.grid.2x2.fill", Color(hex: "8E4FD0"), "Tiles of your other apps show Open until those apps share their figures. PackTrack and CountDown are web apps: their figures cannot be read.") { EmptyView() }
+            row("wand.and.stars", Color(hex: "C2378A"), "Example figures", "Tiles without figures show invented ones, marked Demo") {
+                Toggle("Example figures", isOn: $tiles.examples).labelsHidden().tint(Color(hex: "C2378A")).accessibilityIdentifier("settings-examples")
+            }
+            NavigationLink { LinkTestScreen() } label: {
+                row("link.badge.plus", Color(hex: "3F7FE0"), "Test all links", "Which of your apps open from here") { chevron }
+            }
+            .buttonStyle(.plain).accessibilityIdentifier("settings-links")
         }
     }
 
@@ -257,6 +270,60 @@ private struct CopyRow: View {
             if let d = store.peek(url) {
                 summary = "\(d.liveSteps.count) steps \u{00B7} \(d.liveLists.count) lists \u{00B7} \(d.runs.filter { !$0.isRemoved }.count) walk-throughs"
             } else { summary = "Cannot be read" }
+        }
+    }
+}
+
+
+// MARK: - Test all links (0.2)
+
+/// Every app a step can open: is it on this device (it answers to its address)? Nothing is opened unless "Open" is pressed.
+private struct LinkTestScreen: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var found: [String: Bool] = [:]
+    @State private var opened: [String: Bool] = [:]
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: Theme.gap) {
+                Text("A green tick: the app is on this \(Device.name) and answers. A grey cross: not here, or no address yet. \"Open\" tries the page for real.")
+                    .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(AppCatalog.all) { a in
+                    let ok = found[a.key]
+                    HStack(spacing: 8) {
+                        IconBadge(symbol: a.symbol, colour: a.colour)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(a.name).font(.body)
+                            Text(a.links.first?.url ?? "no address yet").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        if let ok {
+                            Label(ok ? "Opens" : "Not here", systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                .font(.footnote.weight(.bold)).foregroundStyle(ok ? Theme.done : Theme.skipped)
+                        }
+                        if let u = a.links.first.flatMap({ URL(string: $0.url) }) {
+                            Button("Open") { UIApplication.shared.open(u, options: [:]) { r in Task { @MainActor in opened[a.key] = r; found[a.key] = r } } }
+                                .buttonStyle(.bordered).tint(a.colour).controlSize(.small)
+                        }
+                    }
+                    .padding(6)
+                    .background(Theme.wash(a.colour, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityIdentifier("links-row-\(a.key)")
+                }
+            }
+            .padding(Theme.edge)
+            .frame(maxWidth: 640).frame(maxWidth: .infinity)
+        }
+        .background(Theme.page(scheme))
+        .navigationTitle("Test all links").navigationBarTitleDisplayMode(.inline)
+        .onAppear(perform: check)
+    }
+
+    /// Asks the system, app by app, whether something answers to the address (the addresses are listed in Info.plist).
+    private func check() {
+        for a in AppCatalog.all {
+            guard let u = a.links.first.flatMap({ URL(string: $0.url) }) else { found[a.key] = false; continue }
+            found[a.key] = UIApplication.shared.canOpenURL(u)
         }
     }
 }

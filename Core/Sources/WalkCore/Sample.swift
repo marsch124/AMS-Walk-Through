@@ -43,7 +43,8 @@ public extension WalkData {
         for d in 1...4 { week.lists["\(d)e"] = "list_workeve" }
         week.lists["5e"] = "list_frieve"; week.lists["6m"] = "list_weekendmorn"; week.lists["7m"] = "list_weekendmorn"; week.lists["7e"] = "list_sunday"
         week.times = ["6m": 8 * 60 + 30, "7m": 8 * 60 + 30, "7e": 19 * 60, "5e": 21 * 60]
-        return WalkData(steps: steps, lists: lists, runs: [], week: week, board: BoardPlan(modifiedAt: now))
+        return WalkData(steps: steps, lists: lists, runs: [], week: week,
+                        board: BoardPlan(sizes: ["calendar": "wide", "wealth": "large", "sleep": "wide"], modifiedAt: now))
     }
 
     /// The examples plus five weeks of invented history, and — when `running` — this slot's walk-through under way
@@ -61,10 +62,11 @@ public extension WalkData {
                 let ids = run.record.results.map(\.stepID)
                 for (i, id) in ids.enumerated() {
                     let t = run.record.startedAt.addingTimeInterval(Double(i + 1) * 60)
-                    if part == .evening, back % 11 == 5 { run.skip(id, now: t) }                            // an evening let go
-                    else if (part == .evening && back % 7 == 3 && i % 3 == 1) || (part == .morning && back % 5 == 2 && i == ids.count - 1) { run.skip(id, now: t) }
+                    let why = StepResult.reasons[(back + i) % 3]
+                    if part == .evening, back % 11 == 5 { run.skip(id, reason: why, now: t) }               // an evening let go
+                    else if (part == .evening && back % 7 == 3 && i % 3 == 1) || (part == .morning && back % 5 == 2 && i == ids.count - 1) { run.skip(id, reason: why, now: t) }
                     else if i == 0 && back % 4 == 0 { run.selfTick(id, now: t) }
-                    else { run.tick(id, now: t) }
+                    else { run.tick(id, now: t); if id == "step_diary", back % 3 == 1 { run.setNote(id, ["A long walk by the river", "Dinner with friends", "Quiet day, early night"][back % 3], now: t) } }
                 }
                 data.runs.append(run.record)
             }
@@ -82,12 +84,12 @@ public extension TileReading {
     /// Invented figures for every tile, for the pictures and the demo.
     static func sample(_ key: String, now: Date = Date()) -> TileReading {
         switch key {
-        case "wealth": return TileReading(figure: "2,41 M kr", line: "\u{2191} 1,2 % this month", graphic: .spark([20, 21, 20.5, 23, 22.6, 24.8, 24.5, 26.7, 28]), updated: now)
+        case "wealth": return TileReading(figure: "2,41 M kr", line: "\u{2191} 1,2 % this month", graphic: .spark([20, 21, 20.5, 23, 22.6, 24.8, 24.5, 26.7, 28]), updated: now, week: [23, 22.6, 24.8, 24.5, 26.7, 27.1, 28])
         case "budget": return TileReading(figure: "3 450 kr", line: "left \u{00B7} 9 days to payday", graphic: .bar(0.62), updated: now)
-        case "calendar": return TileReading(figure: "3 events", line: "first 09:00 Dentist", graphic: .strip([0.18...0.28, 0.45...0.65, 0.8...0.88]), updated: now)
+        case "calendar": return TileReading(figure: "3 events", line: "first 09:00 Dentist", graphic: .strip([0.18...0.28, 0.45...0.65, 0.8...0.88]), updated: now, week: [3, 1, 4, 2, 0, 1, 2])
         case "tasks": return TileReading(figure: "4 tomorrow", line: "3 picked", graphic: .dots(total: 4, filled: 3), updated: now)
         case "habits": return TileReading(figure: "7 of 7", line: "all done today", graphic: .dots(total: 7, filled: 7), nothingOpen: true, updated: now)
-        case "sleep": return TileReading(figure: "6 h 20", line: "last night \u{00B7} goal 6 h", graphic: .bar(1), updated: now)
+        case "sleep": return TileReading(figure: "6 h 20", line: "last night \u{00B7} goal 6 h", graphic: .bar(1), updated: now, week: [5.8, 6.4, 7.1, 6.0, 5.5, 6.9, 6.3])
         case "training": return TileReading(figure: "Swim 45", line: "tomorrow 06:30", graphic: .dots(total: 7, filled: 4), updated: now)
         case "weather": return TileReading(figure: "\u{2212}2\u{00B0} / 3\u{00B0}", line: "snow 14\u{2013}17", graphic: .strip([0.5...0.69]), updated: now)
         case "packtrack": return TileReading(figure: "2 parcels", line: "next: Thursday", graphic: .dots(total: 2, filled: 1), updated: now)

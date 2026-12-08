@@ -116,11 +116,11 @@ public struct TileEntry: Equatable, Identifiable {
 public enum TileCatalog {
     public static let all: [TileEntry] = [
         TileEntry(key: "wealth", name: "Wealth", app: "steward", symbol: "chart.line.uptrend.xyaxis", hex: "2E9E5B", source: .app),
-        TileEntry(key: "budget", name: "Budget", app: "steward", symbol: "chart.pie.fill", hex: "3F7FE0", source: .app),
+        TileEntry(key: "budget", name: "Budget", app: "steward", symbol: "chart.pie.fill", hex: "2E9E5B", source: .app),
         TileEntry(key: "calendar", name: "Calendar", app: "calendar", symbol: "calendar", hex: "E0453A", source: .phone),
         TileEntry(key: "tasks", name: "Tasks", app: "paragon", symbol: "list.bullet.rectangle.fill", hex: "E8604C", source: .app),
         TileEntry(key: "habits", name: "Habits", app: "tracking", symbol: "checkmark.circle.fill", hex: "7A5AF8", source: .app),
-        TileEntry(key: "sleep", name: "Sleep", app: "morning", symbol: "bed.double.fill", hex: "4B3F8F", source: .phone),
+        TileEntry(key: "sleep", name: "Sleep", app: "morning", symbol: "bed.double.fill", hex: "E58A2E", source: .phone),
         TileEntry(key: "training", name: "Training", app: "triathlon", symbol: "figure.run", hex: "F0792A", source: .app),
         TileEntry(key: "weather", name: "Weather", app: "weather", symbol: "cloud.sun.fill", hex: "4A9BE8", source: .phone),
         TileEntry(key: "packtrack", name: "PackTrack", app: "packtrack", symbol: "shippingbox.fill", hex: "A0673A", source: .web),
@@ -132,6 +132,53 @@ public enum TileCatalog {
         TileEntry(key: "seedboard", name: "Seedboard", app: "seedboard", symbol: "leaf.fill", hex: "5FA83A", source: .app),
     ]
     public static func entry(_ key: String) -> TileEntry? { all.first { $0.key == key } }
+    /// The tile's colour is ALWAYS its app's colour (0.2, his pick): one app, one colour, everywhere.
+    public static func hex(_ t: TileEntry) -> String { AppCatalog.entry(t.app)?.hex ?? t.hex }
+}
+
+// MARK: - Figures from his other apps (0.2)
+
+/// What another AMS app leaves for Walk Through: one small JSON file per tile in the folder
+/// `Glance/` of Walk Through's iCloud container (Documents/Glance/<tile>.json). The contract, for the other apps:
+/// `{"tile":"tasks","figure":"4 tomorrow","line":"3 picked","bar":0.75,"dots":[4,3],"week":[1,2,3,2,4,3,4],
+///   "doneToday":false,"nothingOpen":false,"updated":"2026-12-08T20:15:00Z"}` — everything but tile/figure may be left out.
+public struct GlanceFile: Codable, Equatable {
+    public var tile: String
+    public var figure: String
+    public var line: String
+    public var bar: Double?
+    public var dots: [Int]?
+    public var week: [Double]?
+    /// The thing the step stands for was already done today in that app (a step with this tile ticks itself).
+    public var doneToday: Bool
+    public var nothingOpen: Bool
+    public var updated: Date?
+    enum CodingKeys: String, CodingKey { case tile, figure, line, bar, dots, week, doneToday, nothingOpen, updated }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        tile = try c.decode(String.self, forKey: .tile); figure = try c.decode(String.self, forKey: .figure)
+        line = (try? c.decode(String.self, forKey: .line)) ?? ""
+        bar = try? c.decode(Double.self, forKey: .bar); dots = try? c.decode([Int].self, forKey: .dots); week = try? c.decode([Double].self, forKey: .week)
+        doneToday = (try? c.decode(Bool.self, forKey: .doneToday)) ?? false; nothingOpen = (try? c.decode(Bool.self, forKey: .nothingOpen)) ?? false
+        if let t = try? c.decode(String.self, forKey: .updated) { updated = ISO8601DateFormatter().date(from: t) } else { updated = nil }
+    }
+    public init(tile: String, figure: String, line: String = "", bar: Double? = nil, dots: [Int]? = nil, week: [Double]? = nil,
+                doneToday: Bool = false, nothingOpen: Bool = false, updated: Date? = nil) {
+        self.tile = tile; self.figure = figure; self.line = line; self.bar = bar; self.dots = dots; self.week = week
+        self.doneToday = doneToday; self.nothingOpen = nothingOpen; self.updated = updated
+    }
+    /// Older than this, a file's figures are not shown (the other app has not been opened for a long time).
+    public static let freshFor: TimeInterval = 36 * 3600
+
+    /// The reading for the tile, or nil when it is stale, empty or for an unknown tile.
+    public func reading(now: Date) -> TileReading? {
+        guard TileCatalog.entry(tile) != nil, !figure.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        if let u = updated, now.timeIntervalSince(u) > GlanceFile.freshFor { return nil }
+        var g = TileGraphic.none
+        if let b = bar { g = .bar(min(1, max(0, b))) } else if let d = dots, d.count == 2 { g = .dots(total: max(0, d[0]), filled: max(0, min(d[0], d[1]))) }
+        else if let w = week, w.count > 1 { g = .spark(w) }
+        return TileReading(figure: figure, line: line, graphic: g, nothingOpen: nothingOpen || doneToday, updated: updated ?? now, week: Array((week ?? []).suffix(7)))
+    }
 }
 
 /// The small picture on a tile.
@@ -155,8 +202,14 @@ public struct TileReading: Equatable {
     /// Nothing is open in that app right now — a step with this tile ticks itself.
     public var nothingOpen: Bool
     public var updated: Date?
-    public init(figure: String = "", line: String = "", graphic: TileGraphic = .none, nothingOpen: Bool = false, updated: Date? = nil) {
+    /// Seven values, oldest first, for the small 7-day line (0.2); empty = none.
+    public var week: [Double]
+    /// Invented figures (the "Example figures" switch, the pictures): the tile says "Demo" (0.2).
+    public var demo: Bool
+    public init(figure: String = "", line: String = "", graphic: TileGraphic = .none, nothingOpen: Bool = false, updated: Date? = nil,
+                week: [Double] = [], demo: Bool = false) {
         self.figure = figure; self.line = line; self.graphic = graphic; self.nothingOpen = nothingOpen; self.updated = updated
+        self.week = week; self.demo = demo
     }
     public static let empty = TileReading()
     public var hasFigures: Bool { !figure.isEmpty }

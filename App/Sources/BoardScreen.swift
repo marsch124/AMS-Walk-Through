@@ -14,10 +14,13 @@ struct BoardScreen: View {
     @State private var dragging: String?
     @State private var choosing = false
     @State private var note: String?
+    /// Which Board is shown: the morning or the evening one (0.2). Starts with the part of the day on Today.
+    @State private var part: PartOfDay?
 
-    private var columns: [GridItem] {
-        width == .regular ? [GridItem(.adaptive(minimum: 150), spacing: Theme.gap)] : Array(repeating: GridItem(.flexible(), spacing: Theme.gap), count: 3)
-    }
+    private var shownPart: PartOfDay { part ?? walk.now.slot.part }
+    /// Three columns on the iPhone, six on the iPad's wide screen (0.2).
+    private var perRow: Int { width == .regular ? 6 : 3 }
+    private var board: BoardPlan { store.data.board }
 
     var body: some View {
         ScrollView {
@@ -36,17 +39,17 @@ struct BoardScreen: View {
                     }.accessibilityIdentifier("board-choose")
                     GearButton(action: openSettings)
                 }
+                Picker("Board", selection: Binding(get: { shownPart }, set: { saveOrder(); part = $0; order = board.tiles($0) })) {
+                    ForEach(PartOfDay.allCases) { p in Label(p.word, systemImage: p.symbol).tag(p) }
+                }
+                .pickerStyle(.segmented).accessibilityIdentifier("board-part")
                 if let note { NoticeStrip(text: note, colour: Theme.warn) }
-                LazyVGrid(columns: columns, spacing: Theme.gap) {
-                    ForEach(order.compactMap { TileCatalog.entry($0) }) { t in
-                        BoardTile(entry: t, reading: tiles.reading(t.key))
-                            .opacity(dragging == t.key ? 0.45 : 1)
-                            .contentShape(RoundedRectangle(cornerRadius: 15))
-                            .onTapGesture { open(t) }
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityIdentifier("tile-\(t.key)")
-                            .onDrag { dragging = t.key; return NSItemProvider(object: t.key as NSString) }
-                            .onDrop(of: [UTType.text], delegate: TileDrop(key: t.key, order: $order, dragging: $dragging, done: saveOrder))
+                glance
+                VStack(spacing: Theme.gap) {
+                    ForEach(TileSize.rows(order, size: board.size, perRow: perRow), id: \.self) { row in
+                        SpanRow(perRow: perRow, spans: row.map { span($0) }, gap: Theme.gap) {
+                            ForEach(row, id: \.self) { key in if let t = TileCatalog.entry(key) { tile(t) } }
+                        }
                     }
                 }
                 Text("Tap a tile to open its app. Touch and hold a tile, then drag it to another place.")
@@ -60,20 +63,73 @@ struct BoardScreen: View {
         .onDisappear { saveOrder() }
         .background(Theme.page(scheme))
         .accessibilityIdentifier("board-screen")
-        .onAppear { order = store.data.board.tiles }
-        .onChange(of: store.data.board.tiles) { _, new in if dragging == nil { order = new } }
-        .sheet(isPresented: $choosing) { TileChooser(chosen: store.data.board.tiles) { new in store.setBoard { $0.tiles = new }; order = new } }
+        .onAppear { order = board.tiles(shownPart) }
+        .onChange(of: store.data.board) { _, new in if dragging == nil { order = new.tiles(shownPart) } }
+        .sheet(isPresented: $choosing) {
+            TileChooser(part: shownPart, chosen: board.tiles(shownPart), sizes: board.sizes) { new, sizes in
+                let p = shownPart
+                store.setBoard { $0.set(p, new); $0.sizes = sizes }; order = new
+            }
+        }
         .task { await tiles.refresh(part: walk.now.slot.part, day: walk.now.day) }
+    }
+
+    private func span(_ key: String) -> Int { min(perRow, board.size(key).columns * perRow / 3) }
+
+    /// One tile, spread over its columns.
+    private func tile(_ t: TileEntry) -> some View {
+        let size = board.size(t.key)
+        return BoardTile(entry: t, reading: tiles.reading(t.key), size: size)
+            .opacity(dragging == t.key ? 0.45 : 1)
+            .contentShape(RoundedRectangle(cornerRadius: 15))
+            .onTapGesture { open(t) }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("tile-\(t.key)")
+            .onDrag { dragging = t.key; return NSItemProvider(object: t.key as NSString) }
+            .onDrop(of: [UTType.text], delegate: TileDrop(key: t.key, order: $order, dragging: $dragging, done: saveOrder))
+    }
+
+    /// "Today at a glance" (0.2): the first event, the weather and last night's sleep in one wide card.
+    @ViewBuilder private var glance: some View {
+        // Only his own figures: invented ("Demo") ones never reach this card.
+        let real = { (k: String) -> TileReading in let r = tiles.reading(k); return r.demo ? .empty : r }
+        let c = real("calendar"), w = real("weather"), z = real("sleep")
+        if c.hasFigures || w.hasFigures || z.hasFigures {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(shownPart == .evening ? "Tomorrow at a glance" : "Today at a glance", systemImage: "sun.horizon.fill")
+                    .font(.caption.weight(.bold)).foregroundStyle(Theme.ink(Theme.board, scheme))
+                HStack(alignment: .top, spacing: 10) {
+                    if c.hasFigures { glanceItem("calendar", c.line.isEmpty ? c.figure : c.line, Color(hex: AppCatalog.entry("calendar")?.hex ?? "E0453A")) }
+                    if w.hasFigures { glanceItem("cloud.sun.fill", w.figure + " \u{00B7} " + w.line, Color(hex: AppCatalog.entry("weather")?.hex ?? "4A9BE8")) }
+                    if z.hasFigures { glanceItem("bed.double.fill", z.figure + " slept", Color(hex: AppCatalog.entry("morning")?.hex ?? "E58A2E")) }
+                }
+            }
+            .padding(Theme.edge)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.wash(Theme.board, scheme), in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("board-glance")
+        }
+    }
+    private func glanceItem(_ symbol: String, _ text: String, _ colour: Color) -> some View {
+        HStack(alignment: .top, spacing: 5) {
+            IconBadge(symbol: symbol, colour: colour, size: 26)
+            Text(text).font(.footnote.weight(.semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func saveOrder() {
         dragging = nil
-        if order != store.data.board.tiles { store.setBoard { $0.tiles = order } }
+        let p = shownPart
+        if order != board.tiles(p) { store.setBoard { $0.set(p, order) } }
     }
 
     private func open(_ t: TileEntry) {
         note = nil
-        guard let app = AppCatalog.entry(t.app), let link = app.links.first, let url = URL(string: link.url) else {
+        // The right page: the page a step with this tile opens, else the app's usual page (0.2).
+        let stepLink = store.data.liveSteps.first { $0.tile == t.key && !$0.link.isEmpty }?.link
+        guard let app = AppCatalog.entry(t.app), let address = stepLink ?? app.links.first?.url, let url = URL(string: address) else {
             note = "\(t.name) cannot be opened from here yet."; return
         }
         UIApplication.shared.open(url, options: [:]) { ok in
@@ -100,8 +156,10 @@ private struct TileDrop: DropDelegate {
 private struct TileChooser: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+    var part: PartOfDay
     @State var chosen: [String]
-    var save: ([String]) -> Void
+    @State var sizes: [String: String]
+    var save: ([String], [String: String]) -> Void
 
     private var hidden: [TileEntry] { TileCatalog.all.filter { !chosen.contains($0.key) } }
 
@@ -113,17 +171,17 @@ private struct TileChooser: View {
                         row(t, on: true)
                     }
                     .onMove { chosen.move(fromOffsets: $0, toOffset: $1) }
-                } header: { Text("On the Board") } footer: { Text("Touch and hold a row, then drag it up or down.") }
+                } header: { Text("On the \(part.lower) Board") } footer: { Text("Touch and hold a row, then drag it up or down. Small, Wide or Large sets how much room the tile takes.") }
                 if !hidden.isEmpty {
                     Section("Not shown") { ForEach(hidden) { t in row(t, on: false) } }
                 }
             }
             .listStyle(.insetGrouped)
             .environment(\.defaultMinListRowHeight, 40)
-            .navigationTitle("Tiles").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("\(part.word) tiles").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("tiles-cancel") }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(chosen); dismiss() }.fontWeight(.bold).accessibilityIdentifier("tiles-save") }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(chosen, sizes); dismiss() }.fontWeight(.bold).accessibilityIdentifier("tiles-save") }
             }
         }
     }
@@ -140,11 +198,45 @@ private struct TileChooser: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
+                if on {
+                    Menu {
+                        Picker("Size", selection: Binding(get: { sizes[t.key] ?? TileSize.small.rawValue }, set: { sizes[t.key] = $0 })) {
+                            ForEach(TileSize.allCases) { z in Text(z.words).tag(z.rawValue) }
+                        }
+                    } label: {
+                        Text(TileSize(rawValue: sizes[t.key] ?? "")?.words ?? "Small").font(.footnote.weight(.bold))
+                            .foregroundStyle(Theme.ink(Theme.board, scheme))
+                            .padding(.horizontal, 7).padding(.vertical, 3).background(Theme.wash(Theme.board, scheme), in: Capsule())
+                    }.accessibilityIdentifier("tiles-size-\(t.key)")
+                }
                 Label(on ? "Shown" : "Show", systemImage: on ? "eye.fill" : "eye.slash")
                     .font(.footnote.weight(.bold)).foregroundStyle(Theme.ink(on ? Theme.board : Theme.plan, scheme))
             }
         }
         .listRowInsets(EdgeInsets(top: 3, leading: 10, bottom: 3, trailing: 10))
         .accessibilityIdentifier("tiles-row-\(t.key)")
+    }
+}
+
+
+/// A row of tiles where each takes `spans[i]` of `perRow` equal columns (0.2: small, wide, large tiles).
+struct SpanRow: Layout {
+    var perRow: Int
+    var spans: [Int]
+    var gap: CGFloat
+    private func unit(_ width: CGFloat) -> CGFloat { max(0, (width - gap * CGFloat(perRow - 1)) / CGFloat(perRow)) }
+    private func w(_ i: Int, _ width: CGFloat) -> CGFloat { let n = CGFloat(i < spans.count ? spans[i] : 1); return unit(width) * n + gap * (n - 1) }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 360
+        let h = subviews.enumerated().map { $1.sizeThatFits(ProposedViewSize(width: w($0, width), height: nil)).height }.max() ?? 0
+        return CGSize(width: width, height: h)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (i, v) in subviews.enumerated() {
+            let width = w(i, bounds.width)
+            v.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + gap
+        }
     }
 }

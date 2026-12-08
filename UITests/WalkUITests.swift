@@ -75,6 +75,22 @@ final class WalkUITests: XCTestCase {
         find(app, "guide-screen")
     }
 
+    /// 0.2: the new screens open and close (copy a day, Try it, Year, evening Board, Test all links).
+    func testNewScreensOf02() {
+        var app = launch(["-tab", "plan"])
+        find(app, "week-day-1").tap(); find(app, "copy-day-5").tap(); find(app, "copy-cancel").tap()
+        find(app, "plan-away-add")
+        find(app, "plan-list-list_workeve").tap(); find(app, "list-try").tap()
+        find(app, "try-next").tap(); find(app, "try-done").tap()
+        app = launch(["-tab", "history"])
+        app.segmentedControls["history-span"].buttons["Year"].tap(); find(app, "history-year-title")
+        app = launch(["-tab", "board"])
+        app.segmentedControls["board-part"].buttons.element(boundBy: 0).tap(); find(app, "tile-wealth")
+        app = launch(["-running"])
+        find(app, "run-skip").tap(); find(app, "run-reason-no-time").tap()
+        find(app, "run-pause").tap(); find(app, "run-carry-on")
+    }
+
     /// The pictures for How it works and for checking by eye — only with TEST_RUNNER_SHOTS=<folder>.
     func testPictures() throws {
         guard let folder = ProcessInfo.processInfo.environment["SHOTS"] else { throw XCTSkip("no SHOTS folder") }
@@ -97,8 +113,17 @@ final class WalkUITests: XCTestCase {
             find(app, "place-cancel").tap()
             find(app, "plan-list-list_workeve").tap(); find(app, "list-step-step_tasks"); shot("list", look)
             find(app, "list-step-step_tasks").tap(); find(app, "step-save"); shot("step", look)
+            find(app, "list-cancel").tap()
+            app = launch(["-tab", "plan"], look: look)
+            find(app, "week-day-1").tap(); find(app, "copy-day-2").tap(); find(app, "copy-day-3").tap(); shot("copy", look)
+            app = launch(["-tab", "plan"], look: look)
+            find(app, "plan-list-list_workeve").tap(); find(app, "list-try").tap(); find(app, "try-next").tap(); shot("try", look)
+            app = launch(["-running"], look: look)
+            find(app, "run-skip").tap(); find(app, "run-reason-no-time"); shot("skip", look)
             app = launch(["-tab", "history"], look: look)
             find(app, "history-month-title"); shot("history", look)
+            app.swipeUp(); find(app, "history-minutes"); shot("history2", look)
+            app.swipeDown(); app.segmentedControls["history-span"].buttons["Year"].tap(); find(app, "history-year-title"); shot("year", look)
             app = launch(["-settings"], look: look)
             find(app, "settings-reminders"); shot("settings", look)
             app.swipeUp(); find(app, "settings-guide"); app.staticTexts["How it works"].firstMatch.tap(); find(app, "guide-screen"); shot("guide", look)
