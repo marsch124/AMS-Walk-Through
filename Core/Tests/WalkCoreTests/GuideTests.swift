@@ -13,6 +13,6 @@ final class GuideTests: XCTestCase {
 
     func testNewestChangeIsFirstVersion() {
         XCTAssertEqual(ChangeLog.entries.first?.version, Guide.appVersion)
-        XCTAssertEqual(Guide.appVersion, "0.4.1")
+        XCTAssertEqual(Guide.appVersion, "0.5")
     }
 }

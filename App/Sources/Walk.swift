@@ -13,6 +13,8 @@ final class Walk: ObservableObject {
     @Published var justTicked: StepResult?
     /// A plain sentence when something did not work ("PARAGON did not open …").
     @Published var problem: String?
+    /// 0.5: once a day, apps in the week plan that no longer answer their link (e.g. deleted, or an update dropped it).
+    @Published var linkWarning: String?
     /// The step just skipped — shown with one-tap reasons (0.2).
     @Published var justSkipped: StepResult?
     /// Counts up each time steps tick themselves on coming back: the hand feels a soft tap (0.2).
@@ -118,11 +120,11 @@ final class Walk: ObservableObject {
     func open(_ r: StepResult) {
         problem = nil
         guard let step = store.data.step(r.stepID), !step.link.isEmpty else { done(r); return }
-        let address = AppCatalog.calendarLink(step.link, fantastical: CalendarChoice.fantastical, evening: now.slot.part == .evening)
+        let address = AppCatalog.stepLink(step.link, fantastical: CalendarChoice.fantastical, part: now.slot.part)
         guard let url = URL(string: address) else { problem = "The address of \u{201C}\(step.title)\u{201D} cannot be read. Change it in Plan."; return }
         defaults.set(r.stepID, forKey: "waiting.step"); defaults.set(record?.id, forKey: "waiting.run")
         defaults.set(Date(), forKey: "waiting.at"); defaults.set(false, forKey: "waiting.left")
-        let name = address != step.link ? "Fantastical" : (step.appName.isEmpty ? step.title : step.appName)
+        let name = address.hasPrefix("x-fantastical") && !step.link.hasPrefix("x-fantastical") ? "Fantastical" : (step.appName.isEmpty ? step.title : step.appName)
         UIApplication.shared.open(url, options: [:]) { [weak self] ok in
             Task { @MainActor in
                 guard let self, !ok else { return }
@@ -133,12 +135,25 @@ final class Walk: ObservableObject {
     }
     private func clearWaiting() { for k in ["waiting.step", "waiting.run", "waiting.at", "waiting.left"] { defaults.removeObject(forKey: k) } }
 
+    /// 0.5: asks the system once a day whether every app the plan opens still answers its link.
+    private func checkLinks() {
+        let today = Calendar.current.startOfDay(for: Date())
+        if let last = defaults.object(forKey: "links.checkedDay") as? Date, last == today, linkWarning == nil { return }
+        defaults.set(today, forKey: "links.checkedDay")
+        let silent = AppCatalog.appsInPlan(store.data).filter { a in
+            guard let u = a.links.first.flatMap({ URL(string: $0.url) }) else { return false }
+            return !UIApplication.shared.canOpenURL(u)
+        }
+        linkWarning = AppCatalog.linkWarning(silent)
+    }
+
     /// This app left the screen: if a step was just opened, he really went to the other app.
     func wentAway() { if defaults.string(forKey: "waiting.step") != nil { defaults.set(true, forKey: "waiting.left") } }
 
     /// The app is in front again. The opened step is ticked when he was really away (this app left the screen, for
     /// at least 3 seconds and at most 3 hours). Either way the waiting ends here, so nothing old can tick later.
     func cameBack() {
+        checkLinks()
         if let id = defaults.string(forKey: "waiting.step"), let at = defaults.object(forKey: "waiting.at") as? Date {
             let sameRun = defaults.string(forKey: "waiting.run") == record?.id
             let away = ReturnRule.ticks(openedAt: at, returnedAt: Date(), wentAway: defaults.bool(forKey: "waiting.left"))

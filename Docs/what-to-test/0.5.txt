@@ -1,0 +1,15 @@
+Walk Through 0.5: a daily link check, Tracking's count on the Habits tile, and the morning Tracking step opens Yesterday.
+
+iPhone and iPad, please try these (with Tracking 2.5):
+
+1. Board and the Tracking step: the Habits figure should read e.g. "4 of 6" with "Open: Workout, Reading".
+
+2. Evening walk-through, Tracking step: Tracking opens on Today. Tick the last habit: after 3 seconds you are back here and the step is ticked.
+
+3. Morning walk-through, Tracking step: Tracking opens on Yesterday (or stays on Today with "Yesterday is complete").
+
+4. With all of today's habits done, the Tracking step ticks itself.
+
+5. An app your plan opens that is missing or has lost its link: a red note on Today names it (once a day).
+
+Please tell me about: a wrong count, a step that opens the wrong day, a red note for an app that works.

@@ -41,6 +41,7 @@ struct TodayScreen: View {
                 }
                 if let p = store.saveProblem { NoticeStrip(text: "Not saved: \(p)", colour: Theme.warn).accessibilityIdentifier("today-save-problem") }
                 if let p = walk.problem { NoticeStrip(text: p, colour: Theme.warn).accessibilityIdentifier("today-problem") }
+                if let w = walk.linkWarning { NoticeStrip(text: w, colour: Theme.warn).accessibilityIdentifier("today-link-warning") }
                 if isEmpty { welcome }
                 else if let run = walk.run { if run.isFinished { finished(run) } else { running(run) } }
                 else if let away = walk.away { awayCard(away) }

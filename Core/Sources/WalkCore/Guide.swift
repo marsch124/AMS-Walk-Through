@@ -4,7 +4,7 @@ import Foundation
 // The screens only draw it. The truth is the code: a line describes only what is on a screen in this version.
 
 public enum Guide {
-    public static let appVersion = "0.4.1"
+    public static let appVersion = "0.5"
 
     /// A numbered circle on a picture, given as fractions (0…1) of the picture's width and height.
     public struct Circle: Sendable, Equatable {
@@ -85,7 +85,7 @@ public enum Guide {
 
     public static let parts: [Part] = [
         part("run", "A walk-through", "figure.walk", "6A4FC4", picture: "guide-run", circles: [Circle(1, x: 0.9, y: 0.528), Circle(2, x: 0.5, y: 0.593)], [
-            Line("Each step opens another app on the right page.", number: 1),
+            Line("Each step opens another app on the right page; in the morning Tracking opens on Yesterday.", number: 1),
             Line("After a tick, \"Add a note\" keeps a few words, and \"Not done\" takes the tick back."),
             Line("\"Back\", \"Skip\" and \"Done\" sit low on the card; on an iPad keyboard press B, S or Space.", number: 2),
             Line("\"Skip\" asks why; \"Skip the whole walk-through\" ends it. Coming back from an app ticks the step."),
@@ -148,9 +148,9 @@ public enum Guide {
         ]),
         part("figures", "Where the figures come from", "gauge.with.dots.needle.67percent", "2F8F6B", [
             Line("Calendar, Weather and Sleep come from this iPhone or iPad itself."),
-            Line("Your other apps can leave their figures for Walk Through; they will, each in its next version."),
+            Line("Tracking sends its count, e.g. \"4 of 6\" and what is still open; other apps follow in their next versions."),
             Line("\"Example figures\" in Settings fills empty tiles with invented ones, marked Demo."),
-            Line("\"Test all links\" in Settings shows which of your apps open from here."),
+            Line("\"Test all links\" in Settings shows which apps open from here; once a day a red note on Today names one that stopped."),
             Line("PackTrack and CountDown are web apps: they open, but their figures cannot be read."),
         ]),
         part("signs", "Signs in this app", "signpost.right.fill", "7A5AA6", signs: signs, [

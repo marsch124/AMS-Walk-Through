@@ -13,6 +13,15 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.5", date: "8 Dec 2026", new: [
+            "Daily link check: once a day Walk Through asks your iPhone or iPad whether every app your plan opens still answers its link. If one doesn't (say it was removed, or an update lost its link), Today shows a red note: \"Not answering its link: Tracking.\" It goes away by itself once the app answers again.",
+            "Tracking shares its count (with Tracking 2.5): the Habits tile and the Tracking step show e.g. \"4 of 6\" and \"Open: Workout, Reading\". When every habit of today is done, the Tracking step ticks itself.",
+            "Tracking goes back by itself (with Tracking 2.5): tick the last open habit and Tracking counts down 3 seconds, then comes back here and the step is ticked.",
+        ], changed: [
+            "In a MORNING walk-through, a Tracking step now opens Tracking on Yesterday, so you fill in what last evening forgot. Before: it opened Today. Evening steps still open Today. If yesterday has nothing open, Tracking simply stays on Today.",
+        ], fixed: [
+            "The Tracking step now really opens Tracking on the right day. Before: Tracking did not answer its link (fixed in Tracking 2.4).",
+        ]),
         ChangeEntry(version: "0.4.1", date: "8 Dec 2026", new: [
             "A new app a step can open: Instructions (your AMS Instructions app). Pick \"Instructions\" in a step's app grid; the step opens the app with its pink app icon.",
         ], changed: [

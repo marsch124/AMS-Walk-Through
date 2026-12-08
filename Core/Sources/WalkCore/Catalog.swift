@@ -105,6 +105,28 @@ public enum AppCatalog {
         guard fantastical, link.hasPrefix("calshow:") else { return link }
         return evening ? fantasticalTomorrow : fantasticalToday
     }
+    /// The address a step really opens (0.5): Calendar may become Fantastical (see `calendarLink`), and in the
+    /// MORNING Tracking's Today becomes Yesterday — a morning step fills in what last evening forgot.
+    public static func stepLink(_ link: String, fantastical: Bool, part: PartOfDay) -> String {
+        let l = calendarLink(link, fantastical: fantastical, evening: part == .evening)
+        if part == .morning, l == "amstracking://today" { return "amstracking://yesterday" }
+        return l
+    }
+    /// The apps his week plan's steps open, each once, in catalog order (0.5: the daily link check looks at these).
+    public static func appsInPlan(_ data: WalkData) -> [AppEntry] {
+        let used = Set(data.week.lists.values.compactMap { data.list($0) }.flatMap { data.steps(of: $0) }
+            .filter { !$0.link.isEmpty }.map(\.app))
+        return all.filter { used.contains($0.key) }
+    }
+    /// "Not answering its link: Tracking." — nil when every app answers (0.5).
+    public static func linkWarning(_ silent: [AppEntry]) -> String? {
+        guard !silent.isEmpty else { return nil }
+        let names = silent.map(\.name).joined(separator: ", ")
+        let one = silent.count == 1
+        return (one ? "Not answering its link: " : "Not answering their links: ") + names
+            + (one ? ". Its steps open nothing until the app is installed or updated." : ". Their steps open nothing until the apps are installed or updated.")
+            + " Settings \u{203A} Test all links shows more."
+    }
     /// A step without an app, or with an app of his own.
     public static let plainSymbol = "checkmark.seal.fill"
     public static let plainHex = "6B5B95"

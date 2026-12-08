@@ -755,3 +755,9 @@ Changes from the owner's field test of 0.2 (design "B"). 0.3 added only the Boar
 - Real app icon `App/Resources/AppIcons/appicon-instructions.png`, 180 × 180, scaled from the Instructions app icon (white # on pink).
 - Test: `Rules04Tests.testInstructionsCanBeOpened` (link, name, not teal, unique colours, 25 apps).
 - `project.yml`: MARKETING_VERSION 0.4.1, CURRENT_PROJECT_VERSION 5. What's new has an entry "0.4.1". The saved file stays format 2.
+
+## 19. 0.5 additions (build 6, 8 Dec 2026)
+- `AppCatalog.stepLink(link, fantastical:, part:)` replaces the direct `calendarLink` call in `Walk.open`: Calendar → Fantastical as before; in the morning `amstracking://today` → `amstracking://yesterday`. The "did not open" message names Fantastical only when the address became a Fantastical one.
+- Daily link check: `Walk.checkLinks()` runs from `cameBack()` (every return to the front); at most once per calendar day while all answer, every time while a warning shows (so it clears once fixed). Apps = `AppCatalog.appsInPlan(data)` (steps with a link in lists placed in the week plan, catalog order), each tested with `canOpenURL` on its first link (schemes in LSApplicationQueriesSchemes). Message = `AppCatalog.linkWarning`, shown as a red (Theme.warn) NoticeStrip `today-link-warning` under the problem strip. Limit: canOpenURL proves only that an app owns the scheme, not that it handles the page.
+- Tracking 2.5 writes `Glance/habits.json` (figure "4 of 6", line "Open: …", dots, doneToday). Nothing changed here: the existing GlanceFile reading shows it on the tile and on the step; doneToday ticks the step by itself.
+- Tests: Rules05Tests (2).
