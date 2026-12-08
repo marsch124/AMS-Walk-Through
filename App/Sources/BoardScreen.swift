@@ -2,7 +2,7 @@ import SwiftUI
 import WalkCore
 import UniformTypeIdentifiers
 
-/// The Board: his tiles, three across (look 4, his pick 8 Dec 2026). Tap = open the app, touch and hold = drag to arrange.
+/// The Board: his tiles, three across (look 4, his pick 8 Dec 2026). Tap = open the app, touch and hold = menu with Course (0.3), hold and move = drag to arrange.
 struct BoardScreen: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var tiles: TileCenter
@@ -52,7 +52,7 @@ struct BoardScreen: View {
                         }
                     }
                 }
-                Text("Tap a tile to open its app. Touch and hold a tile, then drag it to another place.")
+                Text("Tap a tile to open its app. Touch and hold for its course. Touch, hold and move to drag it to another place.")
                     .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("board-hint")
             }
@@ -83,6 +83,14 @@ struct BoardScreen: View {
             .opacity(dragging == t.key ? 0.45 : 1)
             .contentShape(RoundedRectangle(cornerRadius: 15))
             .onTapGesture { open(t) }
+            // Touch and hold without moving: Course + Open (0.3, his pick 1). Holding and moving still drags.
+            .contextMenu {
+                if let c = AppCatalog.entry(t.app)?.course, let url = URL(string: c) {
+                    Button { UIApplication.shared.open(url) } label: { Label("Course: learn \(AppCatalog.entry(t.app)?.name ?? t.name)", systemImage: "graduationcap.fill") }
+                        .accessibilityIdentifier("tile-course-\(t.key)")
+                }
+                Button { open(t) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+            }
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("tile-\(t.key)")
             .onDrag { dragging = t.key; return NSItemProvider(object: t.key as NSString) }

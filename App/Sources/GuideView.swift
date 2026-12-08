@@ -13,6 +13,19 @@ struct GuideView: View {
                 Text("The app in a minute. Each part has a picture of the real screen and a few short lines.")
                     .font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 4)
                     .accessibilityIdentifier("guide-screen")   // on a ScrollView the id is lost
+                if let url = URL(string: AppCatalog.ownCourse) {
+                    Link(destination: url) {
+                        HStack(spacing: 8) {
+                            IconBadge(symbol: "graduationcap.fill", colour: Theme.board, size: 30)
+                            Text("Course: learn it with a practice screen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.board, scheme))
+                            Spacer()
+                            Image(systemName: "arrow.up.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.ink(Theme.board, scheme))
+                        }
+                        .padding(10)
+                        .background(Theme.wash(Theme.board, scheme), in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+                    }
+                    .accessibilityIdentifier("guide-course")
+                }
                 ForEach(Guide.parts) { part in
                     GuidePartCard(part: part) { big = $0 }
                 }

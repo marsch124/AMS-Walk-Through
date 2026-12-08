@@ -72,9 +72,28 @@ public enum AppCatalog {
                  links: [AppLink("Open", "x-apple-health://")], tile: ""),
     ]
     public static func entry(_ key: String) -> AppEntry? { all.first { $0.key == key } }
+
+    /// Each app's course (0.3): an interactive page with a practice screen, from the Apps Overview list
+    /// (Tools/catalog.py, its tour lines). Apple's own apps have none.
+    public static let courses: [String: String] = [
+        "paragon": "G6GJkFhwSiYCFgZPCLGzKa", "tracking": "SnQp9wQLrdGd9eCYsJzADQ", "morning": "1PWkXsNjFj22m2xm81eFrt",
+        "steward": "GdymmwGbU67e9fCg4796Dp", "triathlon": "8rLownadXakfs4pMQhpstf", "health": "3ojFo1fqx25Jr979TQY2nK",
+        "subscriptions": "8ysK1Z6uonbaXmAELTg9Xf", "reading": "JD2od3Mi35gxhsLJpxggu3", "ferment": "UYUhghCW7xmcPpU9xtuCVs",
+        "seedboard": "AnaUyTt4xRMCaiTzk9w84i", "packtrack": "TaJRJdTrvcveMpyPYJKnzW", "countdown": "CYQ1T4faX7JS7yqmwbhFNq",
+        "big12s": "LRDJ9gb9S5mR1yu4vncMax", "workout": "L6QtPx64LCCaftQnrr4pjf", "shopping": "DHhUNRoZeieDAjxbiGGPeL",
+        "packing": "PEJ3eGyM4p625Cj6kZYQU2", "watchlater": "P5Mv3cJ29Rzfr8tDxLEWzD", "apnea": "NdnpdYAyj9Z1otDzk3fu6o",
+        "divelog": "X4TUBJ5mCjo9d6M7toztSQ",
+    ].mapValues { "https://claude.ai/artifact/" + $0 }
+    /// Walk Through's own course.
+    public static let ownCourse = "https://claude.ai/artifact/Uxt3wZUcDgyFgD4Dov9Aoq"
     /// A step without an app, or with an app of his own.
     public static let plainSymbol = "checkmark.seal.fill"
     public static let plainHex = "6B5B95"
+}
+
+public extension AppEntry {
+    /// The app's course address, or nil when it has none (Calendar, Weather, Apple Health).
+    var course: String? { AppCatalog.courses[key] }
 }
 
 public extension Step {

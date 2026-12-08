@@ -13,6 +13,14 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.3", date: "8 Dec 2026", new: [
+            "Board: touch and hold a tile without moving your finger, and a small menu opens with \"Course\" and \"Open\". \"Course\" opens that app's course in the browser: a practice screen where you try every part without touching your own data.",
+            "How it works starts with a line \"Course: learn it with a practice screen\" that opens Walk Through's own course.",
+            "A new sign in How it works: the cap means \"opens a course\".",
+        ], changed: [
+            "Moving tiles still works as before: touch, hold and move your finger. The menu closes and the tile follows.",
+            "Calendar, Weather and Apple Health tiles have no course (they are Apple's apps), so their menu only shows \"Open\".",
+        ], fixed: []),
         ChangeEntry(version: "0.2", date: "8 Dec 2026", new: [
             "Pause: a walk-through under way can be paused. It then stays on offer for 12 hours, also after its time has passed, with a strip \"Paused at step 3 of 6\" and a \"Carry on\" button.",
             "Tapping a reminder now starts step 1 of that walk-through at once. If one is already under way, you land in it, and a paused one carries on.",

@@ -4,7 +4,7 @@ import Foundation
 // The screens only draw it. The truth is the code: a line describes only what is on a screen in this version.
 
 public enum Guide {
-    public static let appVersion = "0.2"
+    public static let appVersion = "0.3"
 
     /// A numbered circle on a picture, given as fractions (0…1) of the picture's width and height.
     public struct Circle: Sendable, Equatable {
@@ -77,6 +77,7 @@ public enum Guide {
         Sign(id: "holiday", symbol: "flag.fill", hex: "B8336A", name: "Flag", meaning: "A public holiday: Sunday's list runs."),
         Sign(id: "repeat", symbol: "repeat", hex: "B8336A", name: "\"every other week\", \"1st in month\"", meaning: "Under a step: it does not come every time."),
         Sign(id: "todayonly", symbol: "plus.circle.fill", hex: "6A4FC4", name: "\"today only\"", meaning: "A step added for one day, not in the list."),
+        Sign(id: "course", symbol: "graduationcap.fill", hex: "D9821F", name: "Cap", meaning: "Opens a course: a practice page in the browser."),
         Sign(id: "week7", symbol: "chart.xyaxis.line", hex: "D9821F", name: "Line with \"7 days\"", meaning: "A wide or large tile: the last or next seven days."),
     ]
 
@@ -98,9 +99,9 @@ public enum Guide {
         part("board", "The Board", "square.grid.3x3.fill", "D9821F", picture: "guide-board", circles: [Circle(1, x: 0.25, y: 0.145), Circle(2, x: 0.63, y: 0.1)], [
             Line("Morning and evening each have their own Board.", number: 1),
             Line("\"Today at a glance\" shows the first event, the weather and last night's sleep."),
-            Line("\"Tiles\" chooses the tiles and their size: small, wide or large.", number: 2),
-            Line("Wide and large tiles add a line of seven days."),
+            Line("\"Tiles\" chooses the tiles and their size; wide and large ones add seven days.", number: 2),
             Line("Tap a tile to open its app; touch, hold and drag to move it."),
+            Line("Touch and hold without moving: a menu with \"Course\" (learn the app) and \"Open\"."),
         ]),
         part("week", "The week grid", "calendar", "4F5BD5", picture: "guide-week", circles: [Circle(1, x: 0.2, y: 0.146), Circle(2, x: 0.6, y: 0.451), Circle(3, x: 0.62, y: 0.545)], [
             Line("The grid has 14 places: a morning and an evening for each day.", number: 1),
