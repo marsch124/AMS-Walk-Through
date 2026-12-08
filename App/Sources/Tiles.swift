@@ -30,6 +30,7 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let health = HKHealthStore()
     private let location = CLLocationManager()
     private var lastPart: PartOfDay = .evening
+    private var locationStatus: CLAuthorizationStatus = .notDetermined
     private var lastDay = WeekClock.now(Date()).day
     private let demo = Store.isDemo || Store.isUITesting
 
@@ -45,8 +46,9 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     private func refreshPermissions() {
         calendarAllowed = EKEventStore.authorizationStatus(for: .event) == .fullAccess
-        let s = location.authorizationStatus
-        weatherAllowed = s == .authorizedWhenInUse || s == .authorizedAlways
+        // The location answer is never asked for here: reading it waits for the location service on the main thread
+        // (the app hung white at start). It arrives by itself in locationManagerDidChangeAuthorization.
+        weatherAllowed = locationStatus == .authorizedWhenInUse || locationStatus == .authorizedAlways
     }
 
     // MARK: Asking (only from Settings)
@@ -62,7 +64,7 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         await refresh(part: lastPart, day: lastDay)
     }
     func allowWeather() {
-        if location.authorizationStatus == .notDetermined { location.requestWhenInUseAuthorization() } else { location.requestLocation() }
+        if locationStatus == .notDetermined { location.requestWhenInUseAuthorization() } else { location.requestLocation() }
     }
 
     // MARK: Reading
@@ -145,7 +147,9 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus      // inside this call the answer is already at hand
         Task { @MainActor in
+            self.locationStatus = status
             self.refreshPermissions()
             if self.weatherAllowed { self.location.requestLocation() }
         }
