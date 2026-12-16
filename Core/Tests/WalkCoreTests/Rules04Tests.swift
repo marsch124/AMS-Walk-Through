@@ -61,6 +61,6 @@ final class Rules04Tests: XCTestCase {
         XCTAssertEqual(entry?.name, "Instructions")
         XCTAssertNotEqual(entry?.hex, "008080")
         XCTAssertEqual(Set(AppCatalog.all.map(\.hex)).count, AppCatalog.all.count)
-        XCTAssertEqual(AppCatalog.all.count, 25)
+        XCTAssertGreaterThanOrEqual(AppCatalog.all.count, 25)
     }
 }

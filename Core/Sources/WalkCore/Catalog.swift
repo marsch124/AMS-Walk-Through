@@ -74,6 +74,9 @@ public enum AppCatalog {
                  links: [AppLink("Open", AppCatalog.garminOpen)], tile: "sleep"),
         AppEntry(key: "instructions", name: "Instructions", symbol: "number.square.fill", hex: "E6007A",
                  links: [AppLink("Open", AppCatalog.instructionsOpen)], tile: ""),
+        AppEntry(key: "stopcomplaining", name: "Stop Complaining", symbol: "circle.circle.fill", hex: "AF52DE",
+                 links: [AppLink("Open", AppCatalog.stopOpen), AppLink("Evening check", "amsstop://evening"),
+                         AppLink("I complained", "amsstop://complained"), AppLink("Today", "amsstop://today")], tile: "complaints"),
         AppEntry(key: "applehealth", name: "Apple Health", symbol: "heart.fill", hex: "E0356B",
                  links: [AppLink("Open", "x-apple-health://")], tile: ""),
     ]
@@ -98,6 +101,8 @@ public enum AppCatalog {
     public static let garminOpen = "gcm-ciq://"
     /// AMS Instructions' link (0.4.1): the app got its own address in its build of 8 Dec 2026.
     public static let instructionsOpen = "amsinstructions://"
+    /// AMS Stop Complaining's link (0.5.1): 21 days without complaining.
+    public static let stopOpen = "amsstop://"
     public static let fantasticalTomorrow = "x-fantastical3://show?date=tomorrow"
     /// "Calendar steps open: Fantastical" (0.4, Settings): an Apple Calendar address becomes Fantastical on today —
     /// in the evening on tomorrow (an evening calendar step looks at tomorrow). Any other address stays as it is.
@@ -189,6 +194,7 @@ public enum TileCatalog {
         TileEntry(key: "health", name: "Health Mgt", app: "health", symbol: "heart.text.square.fill", hex: "D9506E", source: .app),
         TileEntry(key: "reading", name: "Reading", app: "reading", symbol: "book.fill", hex: "7A8F2A", source: .app),
         TileEntry(key: "ferment", name: "Ferment Log", app: "ferment", symbol: "waterbottle.fill", hex: "C9A227", source: .app),
+        TileEntry(key: "complaints", name: "Complaint-free", app: "stopcomplaining", symbol: "circle.circle.fill", hex: "AF52DE", source: .app),
         TileEntry(key: "seedboard", name: "Seedboard", app: "seedboard", symbol: "leaf.fill", hex: "5FA83A", source: .app),
     ]
     public static func entry(_ key: String) -> TileEntry? { all.first { $0.key == key } }
@@ -220,7 +226,10 @@ public struct GlanceFile: Codable, Equatable {
         line = (try? c.decode(String.self, forKey: .line)) ?? ""
         bar = try? c.decode(Double.self, forKey: .bar); dots = try? c.decode([Int].self, forKey: .dots); week = try? c.decode([Double].self, forKey: .week)
         doneToday = (try? c.decode(Bool.self, forKey: .doneToday)) ?? false; nothingOpen = (try? c.decode(Bool.self, forKey: .nothingOpen)) ?? false
-        if let t = try? c.decode(String.self, forKey: .updated) { updated = ISO8601DateFormatter().date(from: t) } else { updated = nil }
+        if let t = try? c.decode(String.self, forKey: .updated) {
+            let frac = ISO8601DateFormatter(); frac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            updated = ISO8601DateFormatter().date(from: t) ?? frac.date(from: t)
+        } else { updated = nil }
     }
     public init(tile: String, figure: String, line: String = "", bar: Double? = nil, dots: [Int]? = nil, week: [Double]? = nil,
                 doneToday: Bool = false, nothingOpen: Bool = false, updated: Date? = nil) {
@@ -237,7 +246,11 @@ public struct GlanceFile: Codable, Equatable {
         var g = TileGraphic.none
         if let b = bar { g = .bar(min(1, max(0, b))) } else if let d = dots, d.count == 2 { g = .dots(total: max(0, d[0]), filled: max(0, min(d[0], d[1]))) }
         else if let w = week, w.count > 1 { g = .spark(w) }
-        return TileReading(figure: figure, line: line, graphic: g, nothingOpen: nothingOpen || doneToday, updated: updated ?? now, week: Array((week ?? []).suffix(7)))
+        // doneToday counts only when the file was written today (0.5.1): yesterday's "done" must not tick today's step.
+        // The day turns at 04:00, so tonight's check written at 22:00 still counts for an evening walk-through run at 00:30.
+        let shift: TimeInterval = -4 * 3600
+        let doneNow = doneToday && updated.map { Calendar.current.isDate($0.addingTimeInterval(shift), inSameDayAs: now.addingTimeInterval(shift)) } == true
+        return TileReading(figure: figure, line: line, graphic: g, nothingOpen: nothingOpen || doneNow, updated: updated ?? now, week: Array((week ?? []).suffix(7)))
     }
 }
 

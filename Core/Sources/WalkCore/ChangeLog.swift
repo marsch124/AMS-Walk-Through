@@ -13,6 +13,14 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.5.1", date: "16 Dec 2026", new: [
+            "A new app a step can open: Stop Complaining (your 21-day complaint-free challenge), purple. A step can open it plain, on the evening check (amsstop://evening), on \"I complained\" (amsstop://complained) or on Today.",
+            "A new Board tile \"Complaint-free\" (with Stop Complaining 0.1): it shows e.g. \"7 of 21\", \"Longest run 4 days\" and a purple bar. Add it in the Board's tile chooser.",
+            "When tonight's evening check is filled in Stop Complaining, a Stop Complaining step ticks itself.",
+        ], changed: [
+            "The app grid in a step now has 26 apps. Before, it had 25.",
+            "A step ticks itself from another app's \"done today\" only when that app wrote it today. Before: a \"done\" from last evening could still tick this morning's step.",
+        ], fixed: []),
         ChangeEntry(version: "0.5", date: "8 Dec 2026", new: [
             "Daily link check: once a day Walk Through asks your iPhone or iPad whether every app your plan opens still answers its link. If one doesn't (say it was removed, or an update lost its link), Today shows a red note: \"Not answering its link: Tracking.\" It goes away by itself once the app answers again.",
             "Tracking shares its count (with Tracking 2.5): the Habits tile and the Tracking step show e.g. \"4 of 6\" and \"Open: Workout, Reading\". When every habit of today is done, the Tracking step ticks itself.",

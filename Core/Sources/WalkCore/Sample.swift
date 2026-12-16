@@ -100,6 +100,7 @@ public extension TileReading {
         case "reading": return TileReading(figure: "62 %", line: "38 pages left", graphic: .bar(0.62), updated: now)
         case "ferment": return TileReading(figure: "2 jars", line: "taste on Thursday", graphic: .dots(total: 2, filled: 2), updated: now)
         case "seedboard": return TileReading(figure: "3 seeds", line: "waiting to be sorted", graphic: .dots(total: 3, filled: 0), updated: now)
+        case "complaints": return TileReading(figure: "7 of 21", line: "Longest run 4 days", graphic: .bar(0.33), updated: now)
         default: return .empty
         }
     }

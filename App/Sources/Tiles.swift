@@ -60,6 +60,8 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         let dir = root.appendingPathComponent("Documents/Glance")
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return }
+        // 0.5.1: a file that went stale, was removed or broke no longer leaves its old figures (and its tick) behind.
+        if !demo { for key in readings.keys where TileCatalog.entry(key)?.source == .app { readings[key] = nil } }
         for f in files {
             let name = f.lastPathComponent
             if name.hasPrefix("."), name.hasSuffix(".icloud") { try? fm.startDownloadingUbiquitousItem(at: f); continue }

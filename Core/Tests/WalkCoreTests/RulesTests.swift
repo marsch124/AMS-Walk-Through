@@ -176,7 +176,7 @@ final class RulesTests: XCTestCase {
             if !s.tile.isEmpty { XCTAssertNotNil(TileCatalog.entry(s.tile), s.tile) }
         }
         for t in TileCatalog.all { XCTAssertNotNil(AppCatalog.entry(t.app), t.key); XCTAssertTrue(TileReading.sample(t.key).hasFigures, t.key) }
-        XCTAssertEqual(TileCatalog.all.count, 15)
+        XCTAssertEqual(TileCatalog.all.count, 16)
         XCTAssertEqual(Set(AppCatalog.all.map(\.key)).count, AppCatalog.all.count)
         // The walk-through under way: first step ticked by itself, PARAGON is up.
         let run = data.run(day: "2026-12-08", part: .evening)!

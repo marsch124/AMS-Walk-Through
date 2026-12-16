@@ -4,7 +4,7 @@ import Foundation
 // The screens only draw it. The truth is the code: a line describes only what is on a screen in this version.
 
 public enum Guide {
-    public static let appVersion = "0.5"
+    public static let appVersion = "0.5.1"
 
     /// A numbered circle on a picture, given as fractions (0…1) of the picture's width and height.
     public struct Circle: Sendable, Equatable {
@@ -77,6 +77,7 @@ public enum Guide {
         Sign(id: "repeat", symbol: "repeat", hex: "B8336A", name: "\"every other week\", \"1st in month\"", meaning: "Under a step: it does not come every time."),
         Sign(id: "todayonly", symbol: "plus.circle.fill", hex: "6A4FC4", name: "\"today only\"", meaning: "A step added for one day, not in the list."),
         Sign(id: "dayletter", symbol: "circle.fill", hex: "4F5BD5", name: "Filled day letter", meaning: "Plan: this list runs on that day. Tap to put it there or take it off."),
+        Sign(id: "complaints", symbol: "circle.circle.fill", hex: "AF52DE", name: "Purple ring in a ring", meaning: "Stop Complaining: days without complaining, out of 21."),
         Sign(id: "addchip", symbol: "plus", hex: "4F5BD5", name: "Dashed \"+ Add\"", meaning: "Plan: nothing is planned here yet. Tap it to pick a list."),
         Sign(id: "appicon", symbol: "app.fill", hex: "8A8794", name: "A real app icon", meaning: "That is the app itself, on a tile or a step."),
         Sign(id: "course", symbol: "graduationcap.fill", hex: "D9821F", name: "Cap", meaning: "Opens a course: a practice page in the browser."),
@@ -148,7 +149,7 @@ public enum Guide {
         ]),
         part("figures", "Where the figures come from", "gauge.with.dots.needle.67percent", "2F8F6B", [
             Line("Calendar, Weather and Sleep come from this iPhone or iPad itself."),
-            Line("Tracking sends its count, e.g. \"4 of 6\" and what is still open; other apps follow in their next versions."),
+            Line("Tracking sends its count (\"4 of 6\"), Stop Complaining its days (\"7 of 21\"); other apps follow later."),
             Line("\"Example figures\" in Settings fills empty tiles with invented ones, marked Demo."),
             Line("\"Test all links\" in Settings shows which apps open from here; once a day a red note on Today names one that stopped."),
             Line("PackTrack and CountDown are web apps: they open, but their figures cannot be read."),
