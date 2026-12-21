@@ -1,0 +1,4 @@
+Walk Through 0.6.1 — Alongside as a step
+1. Install Alongside 1.0.1 from TestFlight first.
+2. Plan: add a step, pick Alongside (amber, two people) in the app grid, put it in your morning or evening list.
+3. Today: tap the step's Open — Alongside opens.

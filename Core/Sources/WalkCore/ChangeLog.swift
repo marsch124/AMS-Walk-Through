@@ -13,6 +13,11 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.6.1", date: "21 Dec 2026", new: [
+            "Alongside can now be a step (amber, two people). Pick it in a step's app grid and put the step in any morning or evening list; the step opens Alongside. It needs Alongside 1.0.1 or newer, which has the link.",
+        ], changed: [
+            "Your apps a step can open: 30 now, 29 before.",
+        ], fixed: []),
         ChangeEntry(version: "0.6", date: "21 Dec 2026", new: [
             "Three more of your apps a step can open: Order Journey (rose), Inventory (olive brown) and Backup Manager (slate grey; on Today or straight on a backup session). Pick them in a step's app grid and put the step in any morning or evening list.",
             "Ferment Log can now be opened from a step (amsfermentlog://). Before, its steps opened nothing.",

@@ -796,3 +796,8 @@ Senders from 21 Dec 2026: Financial Steward (wealth, budget), Triathlon Training
 **Tile card** (`TileDetail`, sheet, medium/large): tap on a tile WITH figures; a tile without figures still opens its app. The tile large, "Last 7 days" bars with narrow day letters (today full colour), the details lines, "Figures from <date>", full-colour "Open <App>" button, Done. Touch and hold keeps the Course menu.
 
 **Other**: "Tomorrow at a glance" only on the evening Board. The Board refreshes when the app comes forward. Guide: Board lines + circle 3; signs "Needs you", arrow, ring, Now.
+
+## 22. 0.6.1 (21 Dec 2026) — Alongside as a step
+- New catalog app `alongside`: name "Alongside", SF Symbol person.2.fill, colour E3A33B (amber), one link "Open" = `amsalongside://`, no tile. 30 apps in all.
+- `amsalongside` is added to LSApplicationQueriesSchemes, so a step can tell whether Alongside is installed.
+- The link exists only from Alongside 1.0.1 (4) on (iPhone/iPad). With an older Alongside the step opens nothing, like any app that is not installed.

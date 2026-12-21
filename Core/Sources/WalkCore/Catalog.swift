@@ -86,6 +86,9 @@ public enum AppCatalog {
                  links: [AppLink("Open", "amsinventory://")], tile: ""),
         AppEntry(key: "backup", name: "Backup Manager", symbol: "externaldrive.fill", hex: "5D6B7A",
                  links: [AppLink("Today", "amsbackup://today"), AppLink("Backup session", "amsbackup://session")], tile: ""),
+        // 0.6.1: Alongside (the OA sponsor companion) opens since its 1.0.1 (amsalongside://).
+        AppEntry(key: "alongside", name: "Alongside", symbol: "person.2.fill", hex: "E3A33B",
+                 links: [AppLink("Open", "amsalongside://")], tile: ""),
     ]
     public static func entry(_ key: String) -> AppEntry? { all.first { $0.key == key } }
 
