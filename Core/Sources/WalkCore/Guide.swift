@@ -104,7 +104,7 @@ public enum Guide {
             Line("On a step, the card says about how many minutes are left."),
             Line("On a public holiday Sunday's list runs; on days away none does."),
         ]),
-        part("board", "The Board", "square.grid.3x3.fill", "D9821F", picture: "guide-board", circles: [Circle(1, x: 0.25, y: 0.147), Circle(2, x: 0.72, y: 0.1)], [
+        part("board", "The Board", "square.grid.3x3.fill", "D9821F", picture: "guide-board", circles: [Circle(1, x: 0.25, y: 0.147), Circle(2, x: 0.72, y: 0.1), Circle(3, x: 0.87, y: 0.31)], [
             Line("Morning (yellow) and evening (lilac) each have their own Board.", number: 1),
             Line("\"Now\" says what comes next today; the ring card shows your walk-through and \"Go on\".", number: 3),
             Line("\"Tiles\" chooses the tiles; \"Needs you\" tiles come first, arrows show the change since yesterday.", number: 2),

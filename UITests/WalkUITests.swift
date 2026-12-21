@@ -114,14 +114,15 @@ final class WalkUITests: XCTestCase {
     /// 0.6: the live Board — Now card, progress ring, "Needs you" first, change arrows, the card a tap opens.
     func testLiveBoard06() {
         let app = launch(["-tab", "board", "-running"])
-        find(app, "board-now"); find(app, "board-progress"); find(app, "board-progress-go")
+        find(app, "board-now"); find(app, "board-progress")
+        XCTAssertTrue(app.buttons["Go on"].waitForExistence(timeout: 5))   // a Button's own id is swallowed here
         XCTAssertTrue(find(app, "tile-budget").label.contains("needs you"))
         XCTAssertTrue(find(app, "tile-wealth").label.contains("+18"))
         for key in ["steps", "move", "heart", "daylight", "big12s"] { find(app, "tile-\(key)") }
         find(app, "tile-wealth").tap()
         find(app, "tile-detail"); find(app, "detail-week"); find(app, "detail-lines"); find(app, "detail-open")
         find(app, "detail-done").tap()
-        find(app, "board-progress-go").tap(); find(app, "run-title")
+        app.buttons["Go on"].tap(); find(app, "run-title")
     }
 
     /// The pictures for How it works and for checking by eye — only with TEST_RUNNER_SHOTS=<folder>.

@@ -381,7 +381,7 @@ struct BoardTile: View {
                 if AppIconView.has(entry.app) { AppIconView(app: entry.app, symbol: entry.symbol, colour: entry.colour, size: 18) }
                 else { Image(systemName: entry.symbol).font(.caption.weight(.bold)) }
                 Text(entry.name).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
-                if reading.needsYou {
+                if reading.needsYou, size != .small {
                     Spacer(minLength: 2)
                     Text("Needs you").font(.caption2.weight(.heavy)).foregroundStyle(.white).lineLimit(1).fixedSize()
                         .padding(.horizontal, 5).padding(.vertical, 1).background(.black.opacity(0.35), in: Capsule())
@@ -417,7 +417,12 @@ struct BoardTile: View {
                     .accessibilityIdentifier("tile-week-\(entry.key)")
                 }
                 // The small picture, unless the 7-day line already stands there (small tile) or it is a line itself.
-                if reading.week.count < 2 || (size != .small && !reading.graphic.isSpark) {
+                if reading.needsYou, size == .small {
+                    // On a small tile the name keeps its room: "Needs you" takes the place of the small picture.
+                    Text("Needs you").font(.caption2.weight(.heavy)).foregroundStyle(.white).lineLimit(1)
+                        .padding(.horizontal, 6).padding(.vertical, 1).background(.black.opacity(0.35), in: Capsule())
+                        .overlay(Capsule().strokeBorder(.white, lineWidth: 1))
+                } else if reading.week.count < 2 || (size != .small && !reading.graphic.isSpark) {
                     TileGraphicView(graphic: reading.graphic, colour: .white, track: .white.opacity(0.32))
                 }
             } else {
