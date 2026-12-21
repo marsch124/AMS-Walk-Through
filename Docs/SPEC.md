@@ -772,7 +772,7 @@ Changes from the owner's field test of 0.2 (design "B"). 0.3 added only the Boar
 
 ## 21. 0.6 additions (build 8, 21 Dec 2026) — the live Board, his note "Walkthrough"
 
-**Steps.** His handwritten note listed 20 apps to walk through. Catalog now has 29 apps: new `orderjourney` (Order Journey, `amsorderjourney://`, CC5A71, box.truck.fill), `inventory` (Inventory, `amsinventory://`, 8C6D1F, archivebox.fill), `backup` (Backup Manager, `amsbackup://today` + `amsbackup://session`, 5D6B7A, externaldrive.fill); Ferment Log got its link `amsfermentlog://` (bare link opens the app; checked in Ferment Log 7.8.1). Schemes added to LSApplicationQueriesSchemes. Not possible yet: AMS Expenses (the app registers no link scheme — needs its own release first); "Alongside" (unknown app, asked him).
+**Steps.** His handwritten note listed 20 apps to walk through. Catalog now has 29 apps (30 since 0.6.1, see §22): new `orderjourney` (Order Journey, `amsorderjourney://`, CC5A71, box.truck.fill), `inventory` (Inventory, `amsinventory://`, 8C6D1F, archivebox.fill), `backup` (Backup Manager, `amsbackup://today` + `amsbackup://session`, 5D6B7A, externaldrive.fill); Ferment Log got its link `amsfermentlog://` (bare link opens the app; checked in Ferment Log 7.8.1). Schemes added to LSApplicationQueriesSchemes. Not possible yet: AMS Expenses (the app registers no link scheme — needs its own release first); "Alongside" (unknown app, asked him).
 
 **Glance file, new optional fields** (`GlanceFile`, all optional, old files still read):
 - `needsYou` Bool — the tile says "Needs you" (white capsule), gets a white edge and is shown first (`BoardOrder.shown`; his saved order is never changed, only the shown order; while dragging his own order shows).
