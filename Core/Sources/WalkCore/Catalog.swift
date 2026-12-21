@@ -298,10 +298,11 @@ public struct GlanceFile: Codable, Equatable {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian); f.dateFormat = "yyyy-MM-dd"
         // The walk day turns at 04:00 (as for doneToday), so a file of 22:00 still counts at 00:30.
         let oldDay = !day.isEmpty && day < f.string(from: now.addingTimeInterval(shift))
-        var r = TileReading(figure: figure, line: oldDay ? "from yesterday \u{00B7} open the app" : line, graphic: g,
+        let yesterday = f.string(from: now.addingTimeInterval(shift - 86400))
+        var r = TileReading(figure: figure, line: oldDay ? (day == yesterday ? "from yesterday" : "older figures") + " \u{00B7} open the app" : line, graphic: g,
                             nothingOpen: !oldDay && (nothingOpen || doneNow), updated: updated ?? now, week: Array((week ?? []).suffix(7)))
         if !oldDay {
-            r.needsYou = needsYou || (needsYouFrom.map { now >= $0 } ?? false)
+            r.needsYou = needsYou; r.needsYouFrom = needsYouFrom
             r.change = change.trimmingCharacters(in: .whitespaces); r.trend = r.change.isEmpty ? nil : (trend ?? .flat)
         }
         r.details = details
@@ -334,6 +335,12 @@ public struct TileReading: Equatable {
     public var week: [Double]
     /// 0.6: the seven values are the NEXT seven days (calendar, weather), not the last seven.
     public var weekAhead = false
+    /// 0.6: the first of those next seven days (tomorrow on the evening Board).
+    public var weekStart: Date?
+    /// 0.6: from this moment the tile needs him — checked when it is drawn, so it lights up on time.
+    public var needsYouFrom: Date?
+    /// Needs you right now.
+    public func needsYou(at now: Date) -> Bool { needsYou || (needsYouFrom.map { now >= $0 } ?? false) }
     /// Invented figures (the "Example figures" switch, the pictures): the tile says "Demo" (0.2).
     public var demo: Bool
     /// 0.6 (the live Board): something waits for him there now; the change since yesterday; lines for the tap card.

@@ -65,16 +65,17 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
     func needsPermission(_ key: String) -> Bool {
         guard !demo, !(readings[key]?.hasFigures ?? false) else { return false }
         switch key {
-        case "steps", "move", "heart": return !bodyAsked
-        case "sleep": return !healthAsked
+        case "steps", "move", "heart": return HKHealthStore.isHealthDataAvailable() && !bodyAsked
+        case "sleep": return HKHealthStore.isHealthDataAvailable() && !healthAsked
         case "daylight", "weather": return !weatherAllowed
         case "calendar": return !calendarAllowed
         default: return false
         }
     }
 
-    func reading(_ key: String) -> TileReading {
-        let r = readings[key] ?? .empty
+    func reading(_ key: String, at now: Date = AppClock.now) -> TileReading {
+        var r = readings[key] ?? .empty
+        r.needsYou = r.needsYou(at: now)
         if !r.hasFigures, examples, !demo { var x = TileReading.sampleLive(key, now: AppClock.now); x.demo = true; x.nothingOpen = false; return x }
         return r
     }
@@ -150,7 +151,7 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
                 guard let a = cal.date(byAdding: .day, value: i, to: dayStart), let b = cal.date(byAdding: .day, value: 1, to: a) else { return 0 }
                 return Double(events.events(matching: events.predicateForEvents(withStart: a, end: b, calendars: nil)).count)
             }
-            r.weekAhead = true
+            r.weekAhead = true; r.weekStart = dayStart
             readings["calendar"] = r
         }
         if healthAsked, HKHealthStore.isHealthDataAvailable() {
@@ -288,6 +289,7 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         var r = TileMaker.weather(low: f.daily.temperature_2m_min[i], high: f.daily.temperature_2m_max[i], wetHours: hours, snow: snow, dayWord: word, now: now)
         // The 7-day line: the highest temperature of each of the seven days from the tile's day on.
         r.week = Array(f.daily.temperature_2m_max.dropFirst(i).prefix(7)); r.weekAhead = true
+        r.weekStart = Calendar.current.date(byAdding: .day, value: ahead, to: Calendar.current.startOfDay(for: now))
         return r
     }
 
@@ -480,7 +482,7 @@ struct TileDetail: View {
                     if reading.week.count > 1 {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(reading.weekAhead ? "Next 7 days" : "Last 7 days").font(.caption.weight(.bold)).foregroundStyle(Theme.ink(entry.colour, scheme))
-                            WeekBars(values: reading.week, colour: entry.colour, ahead: reading.weekAhead, lastDay: reading.updated ?? AppClock.now)
+                            WeekBars(values: reading.week, colour: entry.colour, ahead: reading.weekAhead, lastDay: reading.weekStart ?? reading.updated ?? AppClock.now)
                         }
                         .padding(Theme.edge)
                         .background(Theme.card(scheme), in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
@@ -525,12 +527,12 @@ struct TileDetail: View {
 struct WeekBars: View {
     var values: [Double]
     var colour: Color
-    /// The next seven days (first bar = the tile's day) instead of the last seven (last bar = the day of the figures).
+    /// The next seven days (first bar = the tile's day, `lastDay` = that first day) instead of the last seven (last bar = the day of the figures).
     var ahead = false
     var lastDay: Date = AppClock.now
     var body: some View {
         let hi = max(values.max() ?? 1, 0.0001)
-        let cal = Calendar.current, anchor = cal.startOfDay(for: ahead ? AppClock.now : lastDay)
+        let cal = Calendar.current, anchor = cal.startOfDay(for: lastDay)
         let strong = ahead ? 0 : values.count - 1
         HStack(alignment: .bottom, spacing: 6) {
             ForEach(Array(values.enumerated()), id: \.offset) { i, v in

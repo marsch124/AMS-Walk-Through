@@ -55,11 +55,12 @@ final class Rules06Tests: XCTestCase {
         let s = BodyTiles.steps(today: 3000, yesterdaySoFar: 2500, yesterday: 9000, week: [7, 7, 7, 7, 7, 7, 3])
         XCTAssertEqual(s.change, "+500 steps"); XCTAssertTrue(s.details.contains("Average of the 6 days before: 7\u{202F}000"))
         // A file from an earlier day: figure kept, but no Needs you, no change, no tick; needsYouFrom lights up on time.
-        let old = try JSONDecoder().decode(GlanceFile.self, from: Data(#"{"tile":"training","figure":"Run 35 min","needsYou":true,"change":"+8 min","doneToday":true,"day":"2026-12-19","updated":"2026-12-20T08:00:00Z"}"#.utf8))
+        let old = try JSONDecoder().decode(GlanceFile.self, from: Data(#"{"tile":"training","figure":"Run 35 min","needsYou":true,"change":"+8 min","doneToday":true,"day":"2026-12-20","updated":"2026-12-20T08:00:00Z"}"#.utf8))
         let ro = try XCTUnwrap(old.reading(now: now))
         XCTAssertFalse(ro.needsYou); XCTAssertEqual(ro.change, ""); XCTAssertFalse(ro.nothingOpen); XCTAssertTrue(ro.line.hasPrefix("from yesterday"))
         let timed = try JSONDecoder().decode(GlanceFile.self, from: Data(#"{"tile":"health","figure":"1 of 3","needsYouFrom":"2026-12-21T09:00:00Z","updated":"2026-12-21T07:00:00Z"}"#.utf8))
-        XCTAssertEqual(timed.reading(now: ISO8601DateFormatter().date(from: "2026-12-21T08:59:00Z")!)?.needsYou, false)
-        XCTAssertEqual(timed.reading(now: ISO8601DateFormatter().date(from: "2026-12-21T09:01:00Z")!)?.needsYou, true)
+        let tr = try XCTUnwrap(timed.reading(now: ISO8601DateFormatter().date(from: "2026-12-21T08:59:00Z")!))
+        XCTAssertFalse(tr.needsYou(at: ISO8601DateFormatter().date(from: "2026-12-21T08:59:00Z")!))
+        XCTAssertTrue(tr.needsYou(at: ISO8601DateFormatter().date(from: "2026-12-21T09:01:00Z")!))   // lights up on time, no re-read needed
     }
 }

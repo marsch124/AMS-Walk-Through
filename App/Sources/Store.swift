@@ -540,7 +540,8 @@ final class Store: ObservableObject {
         update { change(&$0.week); $0.week.modifiedAt = .stamp }
     }
     func setBoard(_ change: (inout BoardPlan) -> Void) {
-        update { change(&$0.board); $0.board.modifiedAt = .stamp }
+        // 0.6 re-review: a Board he saved himself has seen the new tiles, so a tile he hid is never offered again.
+        update { change(&$0.board); $0.board.offered = Array(Set($0.board.offered + TileCatalog.new06)).sorted(); $0.board.modifiedAt = .stamp }
     }
 }
 

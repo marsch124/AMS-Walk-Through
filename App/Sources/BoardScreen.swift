@@ -16,6 +16,8 @@ struct BoardScreen: View {
     @Environment(\.scenePhase) private var phase
     /// 0.6: the tile whose card is open (tap on a tile with figures).
     @State private var detail: TileEntry?
+    /// 0.6 re-review: the tiles are looked at again each minute, so a dose due at 08:00 lights up at 08:00.
+    @State private var minute = AppClock.now
     @State private var order: [String] = []
     @State private var dragging: String?
     @State private var choosing = false
@@ -78,6 +80,7 @@ struct BoardScreen: View {
             addNewTiles()
         }
         .onChange(of: store.fileState) { _, _ in addNewTiles() }
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { minute = Store.isDemo || Store.isUITesting ? AppClock.now : $0 }
         .onChange(of: phase) { _, p in if p == .active { Task { await tiles.refresh(part: walk.now.slot.part, day: walk.now.day) } } }
         .sheet(item: $detail) { t in TileDetail(entry: t, reading: tiles.reading(t.key), open: { detail = nil; open(t) }) }
         .onChange(of: store.data.board) { _, new in if dragging == nil { order = new.tiles(shownPart) } }
@@ -100,7 +103,7 @@ struct BoardScreen: View {
 
     /// 0.6: "Needs you" tiles first (his order is kept inside each group and is never saved changed). While dragging, his own order.
     private var shownOrder: [String] {
-        dragging != nil ? order : BoardOrder.shown(order) { tiles.reading($0).needsYou }
+        dragging != nil ? order : BoardOrder.shown(order) { tiles.reading($0, at: minute).needsYou }
     }
 
     /// 0.6: the Now strip — what happens next today, worked out again every minute.
@@ -168,7 +171,7 @@ struct BoardScreen: View {
     /// One tile, spread over its columns.
     private func tile(_ t: TileEntry) -> some View {
         let size = board.size(t.key)
-        return BoardTile(entry: t, reading: tiles.reading(t.key), size: size, needsPermission: tiles.needsPermission(t.key))
+        return BoardTile(entry: t, reading: tiles.reading(t.key, at: minute), size: size, needsPermission: tiles.needsPermission(t.key))
             .opacity(dragging == t.key ? 0.45 : 1)
             .contentShape(RoundedRectangle(cornerRadius: 15))
             // 0.6: a tile with figures opens its card; one that says "Open" opens its app.
