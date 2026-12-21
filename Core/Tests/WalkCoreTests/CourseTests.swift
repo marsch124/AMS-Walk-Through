@@ -7,7 +7,7 @@ final class CourseTests: XCTestCase {
         for t in TileCatalog.all {
             let app = AppCatalog.entry(t.app)
             XCTAssertNotNil(app, t.key)
-            if ["calendar", "weather"].contains(t.app) { XCTAssertNil(app?.course, t.key) }
+            if ["calendar", "weather", "applehealth"].contains(t.app) { XCTAssertNil(app?.course, t.key) }
             else if t.app == "stopcomplaining" { continue } // 0.5.1: no course made yet
             else { XCTAssertTrue(app?.course?.hasPrefix("https://claude.ai/artifact/") == true, t.key) }
         }

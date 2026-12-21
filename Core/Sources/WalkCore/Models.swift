@@ -259,14 +259,17 @@ public struct BoardPlan: Codable, Equatable {
     public var evening: [String]?
     /// Tile key → "small", "wide" or "large" (0.2); missing = small.
     public var sizes: [String: String]
+    /// 0.6: tiles already put on his Boards once by an update — never put back after he hid them (synced with the Board).
+    public var offered: [String]
     public var modifiedAt: Date
-    public init(tiles: [String] = TileCatalog.all.map(\.key), evening: [String]? = nil, sizes: [String: String] = [:], modifiedAt: Date = Date(timeIntervalSince1970: 0)) {
-        self.tiles = tiles; self.evening = evening; self.sizes = sizes; self.modifiedAt = modifiedAt
+    public init(tiles: [String] = TileCatalog.all.map(\.key), evening: [String]? = nil, sizes: [String: String] = [:], offered: [String] = [], modifiedAt: Date = Date(timeIntervalSince1970: 0)) {
+        self.tiles = tiles; self.evening = evening; self.sizes = sizes; self.offered = offered; self.modifiedAt = modifiedAt
     }
-    enum CodingKeys: String, CodingKey { case tiles, evening, sizes, modifiedAt }
+    enum CodingKeys: String, CodingKey { case tiles, evening, sizes, offered, modifiedAt }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         tiles = try c.get(.tiles, TileCatalog.all.map(\.key)); evening = try c.opt(.evening); sizes = try c.get(.sizes, [:])
+        offered = try c.get(.offered, [])
         modifiedAt = try c.get(.modifiedAt, Date(timeIntervalSince1970: 0))
     }
     public func tiles(_ part: PartOfDay) -> [String] { part == .evening ? (evening ?? tiles) : tiles }

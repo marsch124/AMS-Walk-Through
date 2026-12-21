@@ -4,11 +4,18 @@ import UniformTypeIdentifiers
 
 /// The Board: his tiles, three across (look 4, his pick 8 Dec 2026). Tap = open the app, touch and hold = menu with Course (0.3), hold and move = drag to arrange.
 struct BoardScreen: View {
+    /// 0.6: the progress card's button goes to Today.
+    var goToToday: () -> Void = {}
+    /// 0.6 review: a tile that needs a permission goes to Settings.
+    var goToSettings: () -> Void = {}
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var tiles: TileCenter
     @EnvironmentObject private var walk: Walk
     @Environment(\.colorScheme) private var scheme
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.scenePhase) private var phase
+    /// 0.6: the tile whose card is open (tap on a tile with figures).
+    @State private var detail: TileEntry?
     @State private var order: [String] = []
     @State private var dragging: String?
     @State private var choosing = false
@@ -44,15 +51,17 @@ struct BoardScreen: View {
                 .pickerStyle(.segmented).accessibilityIdentifier("board-part")
                 .padding(3).background(Theme.soft(shownPart, scheme), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 if let note { NoticeStrip(text: note, colour: Theme.warn) }
-                glance
+                nowStrip
+                progress
+                if shownPart == .evening { glance }
                 VStack(spacing: Theme.gap) {
-                    ForEach(TileSize.rows(order, size: board.size, perRow: perRow), id: \.self) { row in
+                    ForEach(TileSize.rows(shownOrder, size: board.size, perRow: perRow), id: \.self) { row in
                         SpanRow(perRow: perRow, spans: row.map { span($0) }, gap: Theme.gap) {
                             ForEach(row, id: \.self) { key in if let t = TileCatalog.entry(key) { tile(t) } }
                         }
                     }
                 }
-                Text("Tap a tile to open its app. Touch and hold for its course. Touch, hold and move to drag it to another place.")
+                Text("Tap a tile for its details; a tile that says Open opens its app. \"Needs you\" tiles come first. Touch and hold for its course. Touch, hold and move to drag it to another place.")
                     .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("board-hint")
             }
@@ -64,7 +73,13 @@ struct BoardScreen: View {
         .onDisappear { saveOrder() }
         .background(Theme.page(scheme))
         .accessibilityIdentifier("board-screen")
-        .onAppear { order = board.tiles(shownPart) }
+        .onAppear {
+            order = board.tiles(shownPart)
+            addNewTiles()
+        }
+        .onChange(of: store.fileState) { _, _ in addNewTiles() }
+        .onChange(of: phase) { _, p in if p == .active { Task { await tiles.refresh(part: walk.now.slot.part, day: walk.now.day) } } }
+        .sheet(item: $detail) { t in TileDetail(entry: t, reading: tiles.reading(t.key), open: { detail = nil; open(t) }) }
         .onChange(of: store.data.board) { _, new in if dragging == nil { order = new.tiles(shownPart) } }
         .sheet(isPresented: $choosing) {
             TileChooser(part: shownPart, chosen: board.tiles(shownPart), sizes: board.sizes) { new, sizes in
@@ -75,15 +90,91 @@ struct BoardScreen: View {
         .task { await tiles.refresh(part: walk.now.slot.part, day: walk.now.day) }
     }
 
+    /// 0.6: the new tiles go once at the end of both Boards he already had (he can hide them in Tiles). Only once
+    /// the shared file has answered and only on a Board he saved himself — a default Board already holds every tile,
+    /// and a fresh device must not stamp a Board that would win over his real one.
+    private func addNewTiles() {
+        guard store.sharedLoaded, store.fileState == .ready, board.modifiedAt > Date(timeIntervalSince1970: 0) else { return }
+        if board.adding(TileCatalog.new06) != board { store.setBoard { $0 = $0.adding(TileCatalog.new06) } }
+    }
+
+    /// 0.6: "Needs you" tiles first (his order is kept inside each group and is never saved changed). While dragging, his own order.
+    private var shownOrder: [String] {
+        dragging != nil ? order : BoardOrder.shown(order) { tiles.reading($0).needsYou }
+    }
+
+    /// 0.6: the Now strip — what happens next today, worked out again every minute.
+    @ViewBuilder private var nowStrip: some View {
+        TimelineView(.everyMinute) { ctx in
+            let items = NowStrip.items(now: Store.isDemo || Store.isUITesting ? AppClock.now : ctx.date, events: tiles.nowEvents,
+                                       wetHours: tiles.nowWet, snow: tiles.nowSnow, sun: tiles.nowSun)
+            if !items.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    Label("Now", systemImage: "clock.fill").font(.caption.weight(.bold)).foregroundStyle(Theme.ink(Theme.board, scheme))
+                    ForEach(items) { i in
+                        HStack(spacing: 7) {
+                            IconBadge(symbol: Self.symbol(i.kind), colour: Self.colour(i.kind), size: 22)
+                            Text(i.text).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                    }
+                }
+                .padding(Theme.edge)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.wash(Theme.board, scheme), in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("board-now")
+            }
+        }
+    }
+    private static func symbol(_ k: NowItem.Kind) -> String {
+        switch k { case .event: "calendar"; case .rain: "cloud.rain.fill"; case .snow: "cloud.snow.fill"; case .dry: "sun.max.fill"; case .sun: "sun.horizon.fill" }
+    }
+    private static func colour(_ k: NowItem.Kind) -> Color {
+        Color(hex: k == .event ? (AppCatalog.entry("calendar")?.hex ?? "E0453A") : (AppCatalog.entry("weather")?.hex ?? "4A9BE8"))
+    }
+
+    /// 0.6: how far this part's walk-through is, with a button to Today.
+    @ViewBuilder private var progress: some View {
+        if shownPart == walk.now.slot.part, walk.away == nil, let list = walk.plannedList {
+            let p = walk.run.map { WalkProgress(run: $0) }
+            let colour = Theme.strong(shownPart)
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle().stroke(colour.opacity(0.25), lineWidth: 5)
+                    Circle().trim(from: 0, to: p?.share ?? 0).stroke(colour, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Image(systemName: shownPart.symbol).font(.caption.weight(.bold)).foregroundStyle(Theme.ink(colour, scheme))
+                }.frame(width: 36, height: 36)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(list.name).font(.subheadline.weight(.bold)).lineLimit(1)
+                    Text(p?.words ?? "Not started yet").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 4)
+                if p?.finished != true {
+                    Button(action: goToToday) {
+                        Text(p == nil ? "Start" : "Go on").font(.subheadline.weight(.bold))
+                            .foregroundStyle(shownPart == .morning ? Color(hex: "3A2A00") : .white)
+                            .padding(.horizontal, 14).frame(height: 34).background(colour, in: Capsule())
+                    }.accessibilityIdentifier("board-progress-go")
+                }
+            }
+            .padding(Theme.edge)
+            .background(Theme.soft(shownPart, scheme), in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+            .accessibilityIdentifier("board-progress")
+        }
+    }
+
     private func span(_ key: String) -> Int { min(perRow, board.size(key).columns * perRow / 3) }
 
     /// One tile, spread over its columns.
     private func tile(_ t: TileEntry) -> some View {
         let size = board.size(t.key)
-        return BoardTile(entry: t, reading: tiles.reading(t.key), size: size)
+        return BoardTile(entry: t, reading: tiles.reading(t.key), size: size, needsPermission: tiles.needsPermission(t.key))
             .opacity(dragging == t.key ? 0.45 : 1)
             .contentShape(RoundedRectangle(cornerRadius: 15))
-            .onTapGesture { open(t) }
+            // 0.6: a tile with figures opens its card; one that says "Open" opens its app.
+            .onTapGesture {
+                if tiles.reading(t.key).hasFigures { detail = t } else if tiles.needsPermission(t.key) { goToSettings() } else { open(t) }
+            }
             // Touch and hold without moving: Course + Open (0.3, his pick 1). Holding and moving still drags.
             .contextMenu {
                 if let c = AppCatalog.entry(t.app)?.course, let url = URL(string: c) {

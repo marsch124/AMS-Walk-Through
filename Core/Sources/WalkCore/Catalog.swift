@@ -47,7 +47,7 @@ public enum AppCatalog {
         AppEntry(key: "reading", name: "Reading", symbol: "book.fill", hex: "7A8F2A",
                  links: [AppLink("Open", "amsreading://")], tile: "reading"),
         AppEntry(key: "ferment", name: "Ferment Log", symbol: "waterbottle.fill", hex: "C9A227",
-                 links: [], tile: "ferment"),
+                 links: [AppLink("Open", "amsfermentlog://")], tile: "ferment"),
         AppEntry(key: "seedboard", name: "Seedboard", symbol: "leaf.fill", hex: "5FA83A",
                  links: [AppLink("Open", "seedboard://")], tile: "seedboard"),
         AppEntry(key: "packtrack", name: "PackTrack", symbol: "shippingbox.fill", hex: "A0673A",
@@ -55,7 +55,7 @@ public enum AppCatalog {
         AppEntry(key: "countdown", name: "CountDown", symbol: "hourglass", hex: "C2378A",
                  links: [AppLink("Open", "https://marsch124.github.io/AMS-CountDown/")], tile: "countdown"),
         AppEntry(key: "big12s", name: "Big 12S", symbol: "book.closed.fill", hex: "3B3FA8",
-                 links: [AppLink("Today", "big12s://today")], tile: ""),
+                 links: [AppLink("Today", "big12s://today")], tile: "big12s"),
         AppEntry(key: "workout", name: "Workout Companion", symbol: "dumbbell.fill", hex: "B5451B",
                  links: [AppLink("Open", "amsworkouts://")], tile: ""),
         AppEntry(key: "shopping", name: "Shopping Companion", symbol: "cart.fill", hex: "D4691E",
@@ -78,7 +78,14 @@ public enum AppCatalog {
                  links: [AppLink("Open", AppCatalog.stopOpen), AppLink("Evening check", "amsstop://evening"),
                          AppLink("I complained", "amsstop://complained"), AppLink("Today", "amsstop://today")], tile: "complaints"),
         AppEntry(key: "applehealth", name: "Apple Health", symbol: "heart.fill", hex: "E0356B",
-                 links: [AppLink("Open", "x-apple-health://")], tile: ""),
+                 links: [AppLink("Open", "x-apple-health://")], tile: "steps"),
+        // 0.6 (his note of 21 Dec 2026): three more of his apps a step can open.
+        AppEntry(key: "orderjourney", name: "Order Journey", symbol: "box.truck.fill", hex: "CC5A71",
+                 links: [AppLink("Open", "amsorderjourney://")], tile: ""),
+        AppEntry(key: "inventory", name: "Inventory", symbol: "archivebox.fill", hex: "8C6D1F",
+                 links: [AppLink("Open", "amsinventory://")], tile: ""),
+        AppEntry(key: "backup", name: "Backup Manager", symbol: "externaldrive.fill", hex: "5D6B7A",
+                 links: [AppLink("Today", "amsbackup://today"), AppLink("Backup session", "amsbackup://session")], tile: ""),
     ]
     public static func entry(_ key: String) -> AppEntry? { all.first { $0.key == key } }
 
@@ -196,7 +203,15 @@ public enum TileCatalog {
         TileEntry(key: "ferment", name: "Ferment Log", app: "ferment", symbol: "waterbottle.fill", hex: "C9A227", source: .app),
         TileEntry(key: "complaints", name: "Complaint-free", app: "stopcomplaining", symbol: "circle.circle.fill", hex: "AF52DE", source: .app),
         TileEntry(key: "seedboard", name: "Seedboard", app: "seedboard", symbol: "leaf.fill", hex: "5FA83A", source: .app),
+        // 0.6: the live Board — Big 12S sends its figures; body and daylight come from this iPhone.
+        TileEntry(key: "big12s", name: "Big 12S", app: "big12s", symbol: "book.closed.fill", hex: "3B3FA8", source: .app),
+        TileEntry(key: "steps", name: "Steps", app: "applehealth", symbol: "figure.walk", hex: "E0356B", source: .phone),
+        TileEntry(key: "move", name: "Move", app: "applehealth", symbol: "flame.fill", hex: "E0356B", source: .phone),
+        TileEntry(key: "heart", name: "Heart", app: "applehealth", symbol: "heart.fill", hex: "E0356B", source: .phone),
+        TileEntry(key: "daylight", name: "Daylight", app: "weather", symbol: "sun.max.fill", hex: "4A9BE8", source: .phone),
     ]
+    /// The tiles 0.6 brought: put once at the end of both Boards he already had, so he sees them (he can hide them).
+    public static let new06 = ["big12s", "steps", "move", "heart", "daylight"]
     public static func entry(_ key: String) -> TileEntry? { all.first { $0.key == key } }
     /// The tile's colour is ALWAYS its app's colour (0.2, his pick): one app, one colour, everywhere.
     public static func hex(_ t: TileEntry) -> String { AppCatalog.entry(t.app)?.hex ?? t.hex }
@@ -219,22 +234,51 @@ public struct GlanceFile: Codable, Equatable {
     public var doneToday: Bool
     public var nothingOpen: Bool
     public var updated: Date?
-    enum CodingKeys: String, CodingKey { case tile, figure, line, bar, dots, week, doneToday, nothingOpen, updated }
+    /// 0.6: something waits for him in that app right now — the tile says "Needs you" and moves to the top.
+    public var needsYou: Bool
+    /// 0.6: the change since yesterday in plain words ("+2 400 kr") and its direction.
+    public var change: String
+    public var trend: Trend?
+    /// 0.6: up to five short lines for the card a tap on the tile opens.
+    public var details: [String]
+    /// 0.6: from this moment on it needs him (a dose at 08:00), even if the app was not opened since.
+    public var needsYouFrom: Date?
+    /// 0.6: the local day ("2026-12-21") the figures are for; a file from an earlier day no longer speaks for today.
+    public var day: String
+    enum CodingKeys: String, CodingKey { case tile, figure, line, bar, dots, week, doneToday, nothingOpen, updated, needsYou, change, trend, details, needsYouFrom, day }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         tile = try c.decode(String.self, forKey: .tile); figure = try c.decode(String.self, forKey: .figure)
         line = (try? c.decode(String.self, forKey: .line)) ?? ""
         bar = try? c.decode(Double.self, forKey: .bar); dots = try? c.decode([Int].self, forKey: .dots); week = try? c.decode([Double].self, forKey: .week)
         doneToday = (try? c.decode(Bool.self, forKey: .doneToday)) ?? false; nothingOpen = (try? c.decode(Bool.self, forKey: .nothingOpen)) ?? false
-        if let t = try? c.decode(String.self, forKey: .updated) {
-            let frac = ISO8601DateFormatter(); frac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            updated = ISO8601DateFormatter().date(from: t) ?? frac.date(from: t)
-        } else { updated = nil }
+        needsYou = (try? c.decode(Bool.self, forKey: .needsYou)) ?? false
+        change = (try? c.decode(String.self, forKey: .change)) ?? ""
+        trend = (try? c.decode(String.self, forKey: .trend)).flatMap(Trend.init(rawValue:))
+        details = Array(((try? c.decode([String].self, forKey: .details)) ?? []).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(5))
+        let frac = ISO8601DateFormatter(); frac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        func time(_ k: CodingKeys) -> Date? { (try? c.decode(String.self, forKey: k)).flatMap { ISO8601DateFormatter().date(from: $0) ?? frac.date(from: $0) } }
+        updated = time(.updated); needsYouFrom = time(.needsYouFrom)
+        day = (try? c.decode(String.self, forKey: .day)) ?? ""
     }
     public init(tile: String, figure: String, line: String = "", bar: Double? = nil, dots: [Int]? = nil, week: [Double]? = nil,
-                doneToday: Bool = false, nothingOpen: Bool = false, updated: Date? = nil) {
+                doneToday: Bool = false, nothingOpen: Bool = false, updated: Date? = nil,
+                needsYou: Bool = false, change: String = "", trend: Trend? = nil, details: [String] = []) {
         self.tile = tile; self.figure = figure; self.line = line; self.bar = bar; self.dots = dots; self.week = week
         self.doneToday = doneToday; self.nothingOpen = nothingOpen; self.updated = updated
+        self.needsYou = needsYou; self.change = change; self.trend = trend; self.details = details
+        self.needsYouFrom = nil; self.day = ""
+    }
+    public func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: CodingKeys.self)
+        try c.encode(tile, forKey: .tile); try c.encode(figure, forKey: .figure); try c.encode(line, forKey: .line)
+        try c.encodeIfPresent(bar, forKey: .bar); try c.encodeIfPresent(dots, forKey: .dots); try c.encodeIfPresent(week, forKey: .week)
+        try c.encode(doneToday, forKey: .doneToday); try c.encode(nothingOpen, forKey: .nothingOpen)
+        try c.encode(needsYou, forKey: .needsYou); try c.encode(change, forKey: .change); try c.encodeIfPresent(trend?.rawValue, forKey: .trend)
+        try c.encode(details, forKey: .details)
+        try c.encodeIfPresent(updated.map { ISO8601DateFormatter().string(from: $0) }, forKey: .updated)
+        try c.encodeIfPresent(needsYouFrom.map { ISO8601DateFormatter().string(from: $0) }, forKey: .needsYouFrom)
+        if !day.isEmpty { try c.encode(day, forKey: .day) }
     }
     /// Older than this, a file's figures are not shown (the other app has not been opened for a long time).
     public static let freshFor: TimeInterval = 36 * 3600
@@ -250,7 +294,18 @@ public struct GlanceFile: Codable, Equatable {
         // The day turns at 04:00, so tonight's check written at 22:00 still counts for an evening walk-through run at 00:30.
         let shift: TimeInterval = -4 * 3600
         let doneNow = doneToday && updated.map { Calendar.current.isDate($0.addingTimeInterval(shift), inSameDayAs: now.addingTimeInterval(shift)) } == true
-        return TileReading(figure: figure, line: line, graphic: g, nothingOpen: nothingOpen || doneNow, updated: updated ?? now, week: Array((week ?? []).suffix(7)))
+        // 0.6: a file written for an earlier day shows its figure, but says so, and neither lights up nor ticks nor compares.
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian); f.dateFormat = "yyyy-MM-dd"
+        // The walk day turns at 04:00 (as for doneToday), so a file of 22:00 still counts at 00:30.
+        let oldDay = !day.isEmpty && day < f.string(from: now.addingTimeInterval(shift))
+        var r = TileReading(figure: figure, line: oldDay ? "from yesterday \u{00B7} open the app" : line, graphic: g,
+                            nothingOpen: !oldDay && (nothingOpen || doneNow), updated: updated ?? now, week: Array((week ?? []).suffix(7)))
+        if !oldDay {
+            r.needsYou = needsYou || (needsYouFrom.map { now >= $0 } ?? false)
+            r.change = change.trimmingCharacters(in: .whitespaces); r.trend = r.change.isEmpty ? nil : (trend ?? .flat)
+        }
+        r.details = details
+        return r
     }
 }
 
@@ -277,14 +332,26 @@ public struct TileReading: Equatable {
     public var updated: Date?
     /// Seven values, oldest first, for the small 7-day line (0.2); empty = none.
     public var week: [Double]
+    /// 0.6: the seven values are the NEXT seven days (calendar, weather), not the last seven.
+    public var weekAhead = false
     /// Invented figures (the "Example figures" switch, the pictures): the tile says "Demo" (0.2).
     public var demo: Bool
+    /// 0.6 (the live Board): something waits for him there now; the change since yesterday; lines for the tap card.
+    public var needsYou = false
+    public var change = ""
+    public var trend: Trend?
+    public var details: [String] = []
     public init(figure: String = "", line: String = "", graphic: TileGraphic = .none, nothingOpen: Bool = false, updated: Date? = nil,
                 week: [Double] = [], demo: Bool = false) {
         self.figure = figure; self.line = line; self.graphic = graphic; self.nothingOpen = nothingOpen; self.updated = updated
         self.week = week; self.demo = demo
     }
     public static let empty = TileReading()
+    /// The same reading with its change since yesterday (0.6).
+    public func with(change: (String, Trend)?) -> TileReading {
+        guard let change else { return self }
+        var r = self; r.change = change.0; r.trend = change.1; return r
+    }
     public var hasFigures: Bool { !figure.isEmpty }
 }
 

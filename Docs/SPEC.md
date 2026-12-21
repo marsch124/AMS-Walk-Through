@@ -769,3 +769,30 @@ Changes from the owner's field test of 0.2 (design "B"). 0.3 added only the Boar
 - Rule change for ALL Glance files: `doneToday` ticks a step only when `updated` is on the same walk day as now (days turn at 04:00, this device's calendar). `updated` may carry fractional seconds. Each Glance read first clears old app figures (not in demo), so a removed or stale file leaves nothing behind. A file without `updated`, or from yesterday, still shows its figures (36 h rule unchanged) but ticks nothing. Before 0.5.1 a doneToday up to 36 h old counted.
 - Guide: figures part names Stop Complaining; Signs has "Purple ring in a ring". What's new entry "0.5.1".
 - Tests: Rules051Tests (1). `project.yml`: MARKETING_VERSION 0.5.1, CURRENT_PROJECT_VERSION 7. Saved file stays format 2.
+
+## 21. 0.6 additions (build 8, 21 Dec 2026) — the live Board, his note "Walkthrough"
+
+**Steps.** His handwritten note listed 20 apps to walk through. Catalog now has 29 apps: new `orderjourney` (Order Journey, `amsorderjourney://`, CC5A71, box.truck.fill), `inventory` (Inventory, `amsinventory://`, 8C6D1F, archivebox.fill), `backup` (Backup Manager, `amsbackup://today` + `amsbackup://session`, 5D6B7A, externaldrive.fill); Ferment Log got its link `amsfermentlog://` (bare link opens the app; checked in Ferment Log 7.8.1). Schemes added to LSApplicationQueriesSchemes. Not possible yet: AMS Expenses (the app registers no link scheme — needs its own release first); "Alongside" (unknown app, asked him).
+
+**Glance file, new optional fields** (`GlanceFile`, all optional, old files still read):
+- `needsYou` Bool — the tile says "Needs you" (white capsule), gets a white edge and is shown first (`BoardOrder.shown`; his saved order is never changed, only the shown order; while dragging his own order shows).
+- `change` String + `trend` "up"|"down"|"flat" — the change since yesterday; a change without a trend counts as flat. Drawn as arrow + words under the line (the line then takes one row).
+- `details` [String] — up to 5 non-empty lines for the tile card.
+- `day` "yyyy-MM-dd" — written by the senders, not read yet.
+Senders from 21 Dec 2026: Financial Steward (wealth, budget), Triathlon Training (training), Health Mgt 1.5.9 (health: doses today, no names), Ferment Log 7.8.1 (ferment: jars going, ready/burp/taste = needsYou), Big 12S 3.4 (new tile `big12s`: three good things today, never needsYou). Each sender needs `iCloud.com.schabbauer.AMSWalkThrough` assigned to its bundle id in Apple's developer site.
+
+**New tiles** (21 in all): `big12s` (app), `steps`, `move`, `heart` (Apple Health, phone), `daylight` (phone). `TileCatalog.new06` is added once at the end of both Boards (`BoardPlan.adding`, per device flag `board.added06`; adding is idempotent, so two devices cannot double them).
+- Steps: today so far, bar against 10 000, week = thousands per day, change vs yesterday's whole day.
+- Move: active kcal today; goal from today's activity summary (watch rings) — bar and "of N kcal goal" only with a goal; reaching the goal = nothingOpen.
+- Heart: resting pulse today (falls back to yesterday's when today has none yet, then no change is shown), HRV = average of the last 24 h.
+- Sleep: change against the night before.
+- Daylight: NOAA sun formula on the device (`Daylight.sun`), rough place of the weather (rounded 0.1°), nothing sent; none in polar night / midnight sun. Needs the weather permission.
+- Health permission: one ask for sleep, steps, active energy, resting HR, HRV, activity summary; Settings row "Sleep and body from Apple Health" (flag `tiles.bodyAsked`, so 0.5 users are asked once more).
+
+**Now card** (top of the Board, `NowStrip.items`, re-worked every minute with TimelineView): (1) the event under way "X until 10:30" or the next timed event today "Dentist in 42 min"; (2) rain/snow: "Rain from 14:00", "Snow now, until 13:00", or "Dry for the rest of today" (today's hourly forecast, ≥ 0.2 mm); (3) "Sunrise 08:44" before sunrise, "Sunset 14:48, in 3 h 30" before sunset, nothing after. Max three items; the card hides when empty. Needs calendar / weather permissions for its parts.
+
+**Progress card**: only on the Board of the current part of the day, not on a day away, only when a list is planned. Ring = ticked share; words `WalkProgress.words`: "4 of 7 done · 1 skipped · Next: PARAGON", "All 7 steps done", "Not started yet". Button "Start" / "Go on" (part colour: yellow with dark brown words, lilac with white) goes to Today; hidden when finished.
+
+**Tile card** (`TileDetail`, sheet, medium/large): tap on a tile WITH figures; a tile without figures still opens its app. The tile large, "Last 7 days" bars with narrow day letters (today full colour), the details lines, "Figures from <date>", full-colour "Open <App>" button, Done. Touch and hold keeps the Course menu.
+
+**Other**: "Tomorrow at a glance" only on the evening Board. The Board refreshes when the app comes forward. Guide: Board lines + circle 3; signs "Needs you", arrow, ring, Now.

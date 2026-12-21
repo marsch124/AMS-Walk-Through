@@ -63,11 +63,15 @@
 		<string>amsinstructions</string>
 		<string>amsstop</string>
 		<string>x-apple-health</string>
+		<string>amsorderjourney</string>
+		<string>amsinventory</string>
+		<string>amsbackup</string>
+		<string>amsfermentlog</string>
 	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Walk Through reads your calendar to show today's and tomorrow's events on the Calendar tile. Nothing is changed.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Walk Through reads last night's sleep from Apple Health to show it on the Sleep tile. Nothing is written back.</string>
+	<string>Walk Through reads your sleep, steps, active calories, resting pulse and heart-rate variability from Apple Health to show them on its Board tiles. Nothing is written back.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Walk Through writes nothing to Apple Health.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

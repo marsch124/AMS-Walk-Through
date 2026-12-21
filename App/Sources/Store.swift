@@ -62,7 +62,7 @@ final class Store: ObservableObject {
     private var retryWork: Task<Void, Never>?
     private var watcher: FileWatcher?
     /// True once the shared file has been read or is known not to exist. Until then saves go to this device only.
-    private var sharedLoaded = false
+    private(set) var sharedLoaded = false
     private var startedLooking = Date()
     /// True when this device was last used with another Apple account: its old local copy was set aside.
     private(set) var accountChanged = false

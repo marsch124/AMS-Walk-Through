@@ -13,6 +13,26 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.6", date: "21 Dec 2026", new: [
+            "Three more of your apps a step can open: Order Journey (rose), Inventory (olive brown) and Backup Manager (slate grey; on Today or straight on a backup session). Pick them in a step's app grid and put the step in any morning or evening list.",
+            "Ferment Log can now be opened from a step (amsfermentlog://). Before, its steps opened nothing.",
+            "The Board is live. On top, a \"Now\" card says what happens next today: your next event and how long until it (\"Dentist in 42 min\"), rain or snow coming (\"Rain from 14:00\") and the next sunrise or sunset. It counts down by the minute.",
+            "A progress card on the Board shows how far this part's walk-through is: a ring, \"4 of 7 done · Next: PARAGON\" and a button \"Start\" or \"Go on\" that takes you to Today.",
+            "Body tiles from Apple Health: Steps (today, against yesterday), Move (active calories against your move goal) and Heart (resting pulse and HRV). Allow them once more in Settings › Sleep and body from Apple Health.",
+            "A Daylight tile: hours of light today, sunrise and sunset, and how many minutes more (or less) than yesterday. It is worked out on your iPhone from the rough place the weather uses.",
+            "\"Needs you\": when one of your apps says something waits for you (a jar is ready, a dose is overdue, items to decide), its tile says \"Needs you\", gets a white edge and moves to the top of the Board. Your own order stays as you set it underneath.",
+            "Up and down since yesterday: tiles show a small arrow and the change, e.g. \"↑ +25 min\" on Sleep or \"↓ −1 jar\".",
+            "Tap a tile with figures: a card opens with the figure large, the last 7 days as bars with day letters, a few lines of detail and a full-colour button to open the app.",
+            "New tiles: Big 12S (with Big 12S 3.4: three good things today), Steps, Move, Heart and Daylight. They were added once at the end of both your Boards; hide any of them in Tiles.",
+            "Figures from more of your apps (each with its own update): Financial Steward (Wealth, Budget), Triathlon Training (Training), Health Mgt (doses today), Ferment Log (jars) and Big 12S.",
+        ], changed: [
+            "A tap on a tile with figures now opens its card. Before, every tap opened the app; a tile that says \"Open\" still opens its app at once.",
+            "\"Tomorrow at a glance\" now shows only on the evening Board; in the morning the Now card takes its place. Before, it showed on both.",
+            "The app grid in a step now has 29 apps. Before, it had 26. The Board has 21 tiles to choose from. Before, it had 16.",
+            "Settings: \"Sleep from Apple Health\" is now \"Sleep and body from Apple Health\" and asks again, for steps, calories and heart.",
+        ], fixed: [
+            "The Board now fetches its figures again whenever you come back to the app. Before, only when the Board was first opened.",
+        ]),
         ChangeEntry(version: "0.5.1", date: "16 Dec 2026", new: [
             "A new app a step can open: Stop Complaining (your 21-day complaint-free challenge), purple. A step can open it plain, on the evening check (amsstop://evening), on \"I complained\" (amsstop://complained) or on Today.",
             "A new Board tile \"Complaint-free\" (with Stop Complaining 0.1): it shows e.g. \"7 of 21\", \"Longest run 4 days\" and a purple bar. Add it in the Board's tile chooser.",

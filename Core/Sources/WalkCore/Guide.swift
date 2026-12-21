@@ -4,7 +4,7 @@ import Foundation
 // The screens only draw it. The truth is the code: a line describes only what is on a screen in this version.
 
 public enum Guide {
-    public static let appVersion = "0.5.1"
+    public static let appVersion = "0.6"
 
     /// A numbered circle on a picture, given as fractions (0…1) of the picture's width and height.
     public struct Circle: Sendable, Equatable {
@@ -81,6 +81,11 @@ public enum Guide {
         Sign(id: "addchip", symbol: "plus", hex: "4F5BD5", name: "Dashed \"+ Add\"", meaning: "Plan: nothing is planned here yet. Tap it to pick a list."),
         Sign(id: "appicon", symbol: "app.fill", hex: "8A8794", name: "A real app icon", meaning: "That is the app itself, on a tile or a step."),
         Sign(id: "course", symbol: "graduationcap.fill", hex: "D9821F", name: "Cap", meaning: "Opens a course: a practice page in the browser."),
+        Sign(id: "needsyou", symbol: "capsule.fill", hex: "3A3A3A", name: "Dark \"Needs you\" with a white edge", meaning: "On a tile: something waits for you in that app now. (\"Demo\" is white.)"),
+        Sign(id: "trend", symbol: "arrow.up", hex: "D9821F", name: "Small arrow up, down or =", meaning: "On a tile: the change since yesterday."),
+        Sign(id: "ring", symbol: "progress.indicator", hex: "8E6FE0", name: "Solid ring around a sun or moon", meaning: "Board: how much of this walk-through is done."),
+        Sign(id: "allowtile", symbol: "lock.fill", hex: "8A8794", name: "\"Allow in Settings\" on a tile", meaning: "That tile needs your yes first; a tap takes you there."),
+        Sign(id: "now", symbol: "clock.fill", hex: "D9821F", name: "\"Now\" card", meaning: "What comes next today, counted down by the minute."),
         Sign(id: "week7", symbol: "chart.xyaxis.line", hex: "D9821F", name: "Line with \"7 days\"", meaning: "On a tile: the last (or next) seven days."),
     ]
 
@@ -101,10 +106,10 @@ public enum Guide {
         ]),
         part("board", "The Board", "square.grid.3x3.fill", "D9821F", picture: "guide-board", circles: [Circle(1, x: 0.25, y: 0.147), Circle(2, x: 0.72, y: 0.1)], [
             Line("Morning (yellow) and evening (lilac) each have their own Board.", number: 1),
-            Line("\"Today at a glance\" shows the first event, the weather and last night's sleep."),
-            Line("\"Tiles\" chooses the tiles and their size; many show a 7-day line.", number: 2),
-            Line("Tap a tile to open its app; touch, hold and drag to move it. Your own apps show their real icon."),
-            Line("Touch and hold without moving: a menu with \"Course\" (learn the app) and \"Open\"."),
+            Line("\"Now\" says what comes next today; the ring card shows your walk-through and \"Go on\".", number: 3),
+            Line("\"Tiles\" chooses the tiles; \"Needs you\" tiles come first, arrows show the change since yesterday.", number: 2),
+            Line("Tap a tile for its card with 7 days and details; a tile that says \"Open\" opens its app."),
+            Line("Touch and hold: \"Course\" and \"Open\"; hold and move to drag it."),
         ]),
         part("week", "Plan", "calendar", "4F5BD5", picture: "guide-week", circles: [Circle(1, x: 0.2, y: 0.146), Circle(2, x: 0.6, y: 0.451), Circle(3, x: 0.62, y: 0.83)], [
             Line("\"Week\" shows 7 days, each with a yellow morning chip and a lilac evening chip.", number: 1),

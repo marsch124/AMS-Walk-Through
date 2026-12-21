@@ -101,7 +101,28 @@ public extension TileReading {
         case "ferment": return TileReading(figure: "2 jars", line: "taste on Thursday", graphic: .dots(total: 2, filled: 2), updated: now)
         case "seedboard": return TileReading(figure: "3 seeds", line: "waiting to be sorted", graphic: .dots(total: 3, filled: 0), updated: now)
         case "complaints": return TileReading(figure: "7 of 21", line: "Longest run 4 days", graphic: .bar(0.33), updated: now)
+        case "big12s": return TileReading(figure: "2 of 3", line: "Three good things today", updated: now, week: [3, 2, 3, 1, 3, 3, 2])
+        case "steps": return TileReading(figure: "6\u{202F}480", line: "steps today", graphic: .bar(0.65), updated: now, week: [8.2, 11.4, 6.1, 9.8, 7.5, 12.3, 6.5])
+        case "move": return TileReading(figure: "310 kcal", line: "of 500 kcal goal", graphic: .bar(0.62), updated: now, week: [520, 610, 380, 505, 450, 700, 310])
+        case "heart": return TileReading(figure: "52 bpm", line: "resting \u{00B7} HRV 48 ms", updated: now, week: [54, 53, 55, 52, 53, 51, 52])
+        case "daylight": return TileReading(figure: "6 h 04", line: "up 08:44 \u{00B7} down 14:48", graphic: .bar(0.25), updated: now, week: [6.2, 6.15, 6.1, 6.08, 6.06, 6.05, 6.07])
         default: return .empty
         }
+    }
+    /// The sample with the 0.6 extras (change since yesterday, Needs you, details) — pictures and demo only.
+    static func sampleLive(_ key: String, now: Date = Date()) -> TileReading {
+        var r = sample(key, now: now)
+        switch key {
+        case "wealth": r.change = "+18\u{202F}400 kr"; r.trend = .up; r.details = ["Wealth now: 2,41 M kr", "Goal: 3 M kr by 2030 (80 %)", "Ahead at plan end: 3,2 M kr"]
+        case "budget": r.needsYou = true; r.line = "left \u{00B7} 2 to decide"; r.details = ["Spent this month: 5 550 kr", "Left: 3 450 kr", "9 days to payday", "2 items to decide"]
+        case "ferment": r.needsYou = true; r.line = "Kimchi ready today"; r.details = ["Kimchi day 7 of 7: taste it today", "Sauerkraut day 9 of 14"]
+        case "sleep": r.change = "+25 min"; r.trend = .up
+        case "steps": r.change = "\u{2212}1\u{202F}020 steps vs yesterday"; r.trend = .down; r.details = ["Steps so far today: 6\u{202F}480", "Yesterday, the whole day: 7\u{202F}500"]
+        case "heart": r.change = "\u{2212}1 bpm"; r.trend = .down
+        case "daylight": r.change = "+1 min"; r.trend = .up; r.details = ["Sunrise 08:44, sunset 14:48", "1 min more light than yesterday"]
+        case "training": r.details = ["Today: Swim 45 min, 06:30", "Tomorrow: Run 35 min", "This week: 210 of 300 min"]
+        default: break
+        }
+        return r
     }
 }

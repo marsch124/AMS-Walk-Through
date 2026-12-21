@@ -1,0 +1,8 @@
+0.6 (8) — the live Board
+1. Board: the "Now" card on top shows your next event ("… in 42 min"), rain or snow coming and the sunset. Does it count down?
+2. The ring card shows this walk-through ("4 of 7 done · Next: …"); "Go on" takes you to Today.
+3. Settings › "Sleep and body from Apple Health" › allow: Steps, Move and Heart tiles fill in. Before that they say "Allow in Settings" and a tap takes you there.
+4. Daylight tile: hours of light, sunrise/sunset, minutes more than yesterday.
+5. Tap a tile with figures: a card with 7 days, details and "Open <app>".
+6. With the new Steward, Triathlon, Health Mgt, Ferment Log and Big 12S: their tiles show real figures; "Needs you" tiles come first.
+7. Steps: Order Journey, Inventory, Backup Manager and Ferment Log open from a step.

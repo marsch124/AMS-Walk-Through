@@ -25,6 +25,14 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var calendarAllowed = false
     @Published private(set) var weatherAllowed = false
     @Published var healthAsked = UserDefaults.standard.bool(forKey: "tiles.healthAsked")
+    /// 0.6: the body tiles need more from Apple Health than sleep, so the Settings row asks once more.
+    @Published var bodyAsked = UserDefaults.standard.bool(forKey: "tiles.bodyAsked")
+    /// 0.6: what the Now strip is made from (the words are worked out each minute on screen).
+    @Published private(set) var nowEvents: [DayEvent] = []
+    @Published private(set) var nowWet: [Int]?
+    @Published private(set) var nowSnow = false
+    @Published private(set) var nowSun: (rise: Date, set: Date)?
+    private var nowDay = Date.distantPast
 
     private let events = EKEventStore()
     private let health = HKHealthStore()
@@ -39,7 +47,13 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         location.delegate = self
         location.desiredAccuracy = kCLLocationAccuracyReduced
         refreshPermissions()
-        if demo { for t in TileCatalog.all { readings[t.key] = .sample(t.key, now: AppClock.now) }; updated = AppClock.now }
+        if demo {
+            for t in TileCatalog.all { readings[t.key] = .sampleLive(t.key, now: AppClock.now) }; updated = AppClock.now
+            let n = AppClock.now
+            nowEvents = [DayEvent(title: "Dentist", start: n.addingTimeInterval(42 * 60), end: n.addingTimeInterval(102 * 60))]
+            nowWet = [Calendar.current.component(.hour, from: n) + 2]
+            nowSun = Daylight.sun(on: n, latitude: 59.3, longitude: 18.1)
+        }
     }
 
     /// "Example figures" in Settings (0.2): tiles without figures show invented ones, marked "Demo".
@@ -47,9 +61,21 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         didSet { UserDefaults.standard.set(examples, forKey: "tiles.examples") }
     }
 
+    /// 0.6 review: a tile from this iPhone that has no figures because its permission was never given.
+    func needsPermission(_ key: String) -> Bool {
+        guard !demo, !(readings[key]?.hasFigures ?? false) else { return false }
+        switch key {
+        case "steps", "move", "heart": return !bodyAsked
+        case "sleep": return !healthAsked
+        case "daylight", "weather": return !weatherAllowed
+        case "calendar": return !calendarAllowed
+        default: return false
+        }
+    }
+
     func reading(_ key: String) -> TileReading {
         let r = readings[key] ?? .empty
-        if !r.hasFigures, examples, !demo { var x = TileReading.sample(key, now: AppClock.now); x.demo = true; x.nothingOpen = false; return x }
+        if !r.hasFigures, examples, !demo { var x = TileReading.sampleLive(key, now: AppClock.now); x.demo = true; x.nothingOpen = false; return x }
         return r
     }
 
@@ -86,8 +112,11 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
     func allowHealth() async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        try? await health.requestAuthorization(toShare: [], read: [HKCategoryType(.sleepAnalysis)])
+        let read: Set<HKObjectType> = [HKCategoryType(.sleepAnalysis), HKQuantityType(.stepCount), HKQuantityType(.activeEnergyBurned),
+                                       HKQuantityType(.restingHeartRate), HKQuantityType(.heartRateVariabilitySDNN), HKObjectType.activitySummaryType()]
+        try? await health.requestAuthorization(toShare: [], read: read)
         healthAsked = true; UserDefaults.standard.set(true, forKey: "tiles.healthAsked")
+        bodyAsked = true; UserDefaults.standard.set(true, forKey: "tiles.bodyAsked")
         await refresh(part: lastPart, day: lastDay)
     }
     func allowWeather() {
@@ -109,6 +138,8 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         let word = part == .evening ? "tomorrow" : "today"
 
         readGlances(now: now)
+        // 0.6 review: the Now card never keeps yesterday's forecast, sun or events (say with no internet after midnight).
+        if nowDay != cal.startOfDay(for: now) { nowDay = cal.startOfDay(for: now); nowWet = nil; nowSnow = false; nowSun = nil; nowEvents = [] }
         if calendarAllowed {
             let end = cal.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart
             let found = events.events(matching: events.predicateForEvents(withStart: dayStart, end: end, calendars: nil))
@@ -119,6 +150,7 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
                 guard let a = cal.date(byAdding: .day, value: i, to: dayStart), let b = cal.date(byAdding: .day, value: 1, to: a) else { return 0 }
                 return Double(events.events(matching: events.predicateForEvents(withStart: a, end: b, calendars: nil)).count)
             }
+            r.weekAhead = true
             readings["calendar"] = r
         }
         if healthAsked, HKHealthStore.isHealthDataAvailable() {
@@ -131,12 +163,27 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
                     nights.append(Double(await sleepMinutes(day: d) ?? 0) / 60)
                 }
                 r.week = nights
+                // 0.6: the change against the night before.
+                if let a = nights.last, nights.count > 1, nights[nights.count - 2] > 0 {
+                    r = r.with(change: Change.minutes(Int((a * 60).rounded()), Int((nights[nights.count - 2] * 60).rounded())))
+                }
             }
             readings["sleep"] = r
         }
+        if bodyAsked, HKHealthStore.isHealthDataAvailable() { await readBody(now: now) }
         if weatherAllowed {
             if place == nil { location.requestLocation() }
             if let p = place, let w = await weather(at: p, ahead: ahead, word: word, now: now) { readings["weather"] = w }
+            if let p = place {
+                // 0.6: daylight for the tile's day, and today's sun for the Now strip — worked out here, nothing is sent.
+                readings["daylight"] = Daylight.reading(day: dayStart.addingTimeInterval(12 * 3600), latitude: p.latitude, longitude: p.longitude, now: now, tomorrow: part == .evening)
+                nowSun = Daylight.sun(on: now, latitude: p.latitude, longitude: p.longitude)
+            }
+        }
+        if calendarAllowed {
+            let start = cal.startOfDay(for: now), end = cal.date(byAdding: .day, value: 1, to: start) ?? now
+            nowEvents = events.events(matching: events.predicateForEvents(withStart: start, end: end, calendars: nil))
+                .map { DayEvent(title: $0.title ?? "Event", start: $0.startDate, end: $0.endDate, allDay: $0.isAllDay) }
         }
         updated = now
     }
@@ -157,6 +204,52 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
             if s.endDate > a { total += s.endDate.timeIntervalSince(a); coveredUntil = s.endDate }
         }
         return total > 0 ? Int(total / 60) : nil
+    }
+
+    // MARK: Body (0.6, Apple Health on this iPhone)
+
+    private func readBody(now: Date) async {
+        let cal = Calendar.current, today = cal.startOfDay(for: now)
+        func day(_ back: Int) -> Date { cal.date(byAdding: .day, value: -back, to: today) ?? today }
+        func sum(_ type: HKQuantityType, _ unit: HKUnit, from: Date, to: Date) async -> Int? {
+            let d = HKStatisticsQueryDescriptor(predicate: .quantitySample(type: type, predicate: HKQuery.predicateForSamples(withStart: from, end: to)), options: .cumulativeSum)
+            guard let v = try? await d.result(for: health)?.sumQuantity()?.doubleValue(for: unit) else { return nil }
+            return Int(v.rounded())
+        }
+        func average(_ type: HKQuantityType, _ unit: HKUnit, from: Date, to: Date) async -> Int? {
+            let d = HKStatisticsQueryDescriptor(predicate: .quantitySample(type: type, predicate: HKQuery.predicateForSamples(withStart: from, end: to)), options: .discreteAverage)
+            guard let v = try? await d.result(for: health)?.averageQuantity()?.doubleValue(for: unit) else { return nil }
+            return Int(v.rounded())
+        }
+        let steps = HKQuantityType(.stepCount), kcal = HKQuantityType(.activeEnergyBurned)
+        var stepWeek: [Double] = [], kcalWeek: [Double] = []
+        for back in (0..<7).reversed() {
+            let a = day(back), b = back == 0 ? now : day(back - 1)
+            stepWeek.append(Double(await sum(steps, .count(), from: a, to: b) ?? 0) / 1000)
+            kcalWeek.append(Double(await sum(kcal, .kilocalorie(), from: a, to: b) ?? 0))
+        }
+        let stepsToday = await sum(steps, .count(), from: today, to: now)
+        let sameTimeYesterday = day(1).addingTimeInterval(now.timeIntervalSince(today))
+        readings["steps"] = BodyTiles.steps(today: stepsToday, yesterdaySoFar: await sum(steps, .count(), from: day(1), to: sameTimeYesterday),
+                                            yesterday: await sum(steps, .count(), from: day(1), to: today), week: stepWeek, now: now)
+        // The move goal comes from today's activity rings, when the watch has them.
+        var goal: Int?
+        var comps = cal.dateComponents([.era, .year, .month, .day], from: now); comps.calendar = cal
+        let ring = HKActivitySummaryQueryDescriptor(predicate: HKQuery.predicate(forActivitySummariesBetweenStart: comps, end: comps))
+        if let s = try? await ring.result(for: health).first { let g = s.activeEnergyBurnedGoal.doubleValue(for: .kilocalorie()); if g > 0 { goal = Int(g) } }
+        readings["move"] = BodyTiles.move(kcal: await sum(kcal, .kilocalorie(), from: today, to: now), goal: goal,
+                                          yesterday: await sum(kcal, .kilocalorie(), from: day(1), to: sameTimeYesterday), week: kcalWeek, now: now)
+        let rest = HKQuantityType(.restingHeartRate), hrv = HKQuantityType(.heartRateVariabilitySDNN)
+        var restWeek: [Double] = []
+        for back in (0..<7).reversed() {
+            if let v = await average(rest, .count().unitDivided(by: .minute()), from: day(back), to: back == 0 ? now : day(back - 1)) { restWeek.append(Double(v)) }
+        }
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        let restYesterday = await average(rest, bpm, from: day(1), to: today)
+        let restToday = await average(rest, bpm, from: today, to: now)   // the watch often writes it later in the day
+        let hrvNow = await average(hrv, .secondUnit(with: .milli), from: now.addingTimeInterval(-24 * 3600), to: now)
+        readings["heart"] = BodyTiles.heart(resting: restToday ?? restYesterday, restingYesterday: restToday == nil ? nil : restYesterday,
+                                            hrv: hrvNow, week: restWeek.count == 7 ? restWeek : [], fromYesterday: restToday == nil, now: now)
     }
 
     // MARK: Weather (Open-Meteo, no account; only a rough place, rounded to about 10 km, is sent)
@@ -185,11 +278,16 @@ final class TileCenter: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard (0...1).contains(ahead) else { return nil }
         let i = ahead
         guard f.daily.temperature_2m_max.count > i, f.daily.temperature_2m_min.count > i, f.hourly.precipitation.count >= (i + 1) * 24 else { return nil }
+        // 0.6: today's wet hours for the Now strip (always today, also when the tile looks at tomorrow).
+        if f.hourly.precipitation.count >= 24 {
+            nowWet = (0..<24).filter { f.hourly.precipitation[$0] >= 0.2 }
+            nowSnow = f.hourly.snowfall.count >= 24 && (nowWet ?? []).contains { f.hourly.snowfall[$0] > 0 }
+        }
         let hours = (0..<24).filter { f.hourly.precipitation[i * 24 + $0] >= 0.2 }
         let snow = f.hourly.snowfall.count >= (i + 1) * 24 && hours.contains { f.hourly.snowfall[i * 24 + $0] > 0 }
         var r = TileMaker.weather(low: f.daily.temperature_2m_min[i], high: f.daily.temperature_2m_max[i], wetHours: hours, snow: snow, dayWord: word, now: now)
         // The 7-day line: the highest temperature of each of the seven days from the tile's day on.
-        r.week = Array(f.daily.temperature_2m_max.dropFirst(i).prefix(7))
+        r.week = Array(f.daily.temperature_2m_max.dropFirst(i).prefix(7)); r.weekAhead = true
         return r
     }
 
@@ -232,6 +330,8 @@ struct TileGraphicView: View {
         case .dots(let total, let filled):
             // The dots shrink to fit: seven dots once ran out of a narrow card.
             let n = max(0, min(total, 10))
+            // More than ten: ten dots stand for all of them, filled in the same share.
+            let filled = total > 10 ? Int((Double(filled) / Double(total) * 10).rounded()) : filled
             GeometryReader { g in
                 let gap: CGFloat = n > 5 ? 3 : 4
                 let d = n > 0 ? max(3, min(9, (g.size.width - gap * CGFloat(n - 1)) / CGFloat(n))) : 9
@@ -271,12 +371,21 @@ struct BoardTile: View {
     var entry: TileEntry
     var reading: TileReading
     var size: TileSize = .small
+    /// 0.6: no figures because a permission is missing — the tile says "Allow in Settings" instead of "Open".
+    var needsPermission = false
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
                 if AppIconView.has(entry.app) { AppIconView(app: entry.app, symbol: entry.symbol, colour: entry.colour, size: 18) }
                 else { Image(systemName: entry.symbol).font(.caption.weight(.bold)) }
                 Text(entry.name).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                if reading.needsYou {
+                    Spacer(minLength: 2)
+                    Text("Needs you").font(.caption2.weight(.heavy)).foregroundStyle(.white).lineLimit(1).fixedSize()
+                        .padding(.horizontal, 5).padding(.vertical, 1).background(.black.opacity(0.35), in: Capsule())
+                        .overlay(Capsule().strokeBorder(.white, lineWidth: 1))
+                        .accessibilityIdentifier("tile-needs-\(entry.key)")
+                }
                 if reading.demo {
                     Spacer(minLength: 2)
                     Text("Demo").font(.caption2.weight(.heavy)).foregroundStyle(entry.colour)
@@ -286,7 +395,15 @@ struct BoardTile: View {
             }
             if reading.hasFigures {
                 Text(reading.figure).font(size == .large ? .largeTitle.weight(.heavy) : .title3.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.6)
-                Text(reading.line).font(size == .small ? .caption2 : .footnote).lineLimit(2).opacity(0.95)
+                Text(reading.line).font(size == .small ? .caption2 : .footnote).lineLimit(reading.change.isEmpty ? 2 : 1).opacity(0.95)
+                if !reading.change.isEmpty, let t = reading.trend {
+                    // 0.6: the change since yesterday — an arrow and the words.
+                    HStack(spacing: 2) {
+                        Image(systemName: t.symbol).font(.caption2.weight(.heavy))
+                        Text(reading.change).font(.caption2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .accessibilityIdentifier("tile-change-\(entry.key)")
+                }
                 Spacer(minLength: 2)
                 if reading.week.count > 1 {
                     // The 7-day line (0.2 on wide and large tiles; 0.4 on every tile — on a small one it takes the
@@ -308,15 +425,18 @@ struct BoardTile: View {
                     else { Image(systemName: entry.symbol).font(.system(size: 34, weight: .semibold)) }
                 }.frame(maxWidth: .infinity)
                 Spacer(minLength: 0)
-                Text("Open").font(.caption.weight(.bold)).frame(maxWidth: .infinity)
+                Label(needsPermission ? "Allow in Settings" : "Open", systemImage: needsPermission ? "lock.fill" : "arrow.up.right")
+                    .labelStyle(.titleOnly).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
             }
         }
         .foregroundStyle(.white)
         .padding(8)
         .frame(maxWidth: .infinity, minHeight: size == .large ? 170 : 112, maxHeight: size == .large ? 170 : 112, alignment: .topLeading)
         .background(entry.colour, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        // 0.6: a tile that needs him gets a white edge as well as its words.
+        .overlay { if reading.needsYou { RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.white, lineWidth: 3).padding(1).overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(entry.colour, lineWidth: 1.5)) } }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(reading.hasFigures ? "\(entry.name): \(reading.figure), \(reading.line)" : "\(entry.name): no figures yet, opens the app")
+        .accessibilityLabel(reading.hasFigures ? "\(entry.name): \(reading.needsYou ? "needs you, " : "")\(reading.figure), \(reading.line)\(reading.change.isEmpty ? "" : ", " + reading.change)" : (needsPermission ? "\(entry.name): allow it in Settings" : "\(entry.name): no figures yet, opens the app"))
     }
 }
 
@@ -340,4 +460,87 @@ struct StepTilePanel: View {
 
 extension TileGraphic {
     var isSpark: Bool { if case .spark = self { return true }; return false }
+}
+
+
+/// 0.6: the card a tap on a tile opens — the figure big, the change since yesterday, seven days, the details,
+/// and a full-colour button to open the app.
+struct TileDetail: View {
+    var entry: TileEntry
+    var reading: TileReading
+    var open: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    BoardTile(entry: entry, reading: reading, size: .large)
+                    if reading.week.count > 1 {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(reading.weekAhead ? "Next 7 days" : "Last 7 days").font(.caption.weight(.bold)).foregroundStyle(Theme.ink(entry.colour, scheme))
+                            WeekBars(values: reading.week, colour: entry.colour, ahead: reading.weekAhead, lastDay: reading.updated ?? AppClock.now)
+                        }
+                        .padding(Theme.edge)
+                        .background(Theme.card(scheme), in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+                        .accessibilityIdentifier("detail-week")
+                    }
+                    if !reading.details.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(Array(reading.details.enumerated()), id: \.offset) { _, d in
+                                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                    Circle().fill(entry.colour).frame(width: 6, height: 6)
+                                    Text(d).font(.subheadline)
+                                }
+                            }
+                        }
+                        .padding(Theme.edge)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.card(scheme), in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+                        .accessibilityIdentifier("detail-lines")
+                    }
+                    if let u = reading.updated, !reading.demo {
+                        Text("Figures from \(u.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Button(action: open) {
+                        Label("Open \(AppCatalog.entry(entry.app)?.name ?? entry.name)", systemImage: "arrow.up.right.square.fill")
+                            .font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 46)
+                            .background(entry.colour, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .accessibilityIdentifier("detail-open")
+                }
+                .padding(Theme.edge * 2)
+            }
+            .background(Theme.page(scheme))
+            .navigationTitle(entry.name).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.fontWeight(.bold).accessibilityIdentifier("detail-done") } }
+        }
+        .presentationDetents([.medium, .large])
+        .accessibilityIdentifier("tile-detail")
+    }
+}
+
+/// Seven bars, oldest first, the last one (today) full colour; day letters underneath.
+struct WeekBars: View {
+    var values: [Double]
+    var colour: Color
+    /// The next seven days (first bar = the tile's day) instead of the last seven (last bar = the day of the figures).
+    var ahead = false
+    var lastDay: Date = AppClock.now
+    var body: some View {
+        let hi = max(values.max() ?? 1, 0.0001)
+        let cal = Calendar.current, anchor = cal.startOfDay(for: ahead ? AppClock.now : lastDay)
+        let strong = ahead ? 0 : values.count - 1
+        HStack(alignment: .bottom, spacing: 6) {
+            ForEach(Array(values.enumerated()), id: \.offset) { i, v in
+                VStack(spacing: 2) {
+                    RoundedRectangle(cornerRadius: 4).fill(colour.opacity(i == strong ? 1 : 0.45))
+                        .frame(height: max(3, 54 * CGFloat(max(0, v) / hi)))
+                    let d = cal.date(byAdding: .day, value: ahead ? i : i - (values.count - 1), to: anchor) ?? anchor
+                    Text(d.formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity)
+            }
+        }.frame(height: 72, alignment: .bottom)
+    }
 }

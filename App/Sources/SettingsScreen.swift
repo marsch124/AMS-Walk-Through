@@ -139,9 +139,10 @@ struct SettingsScreen: View {
         card("Tiles from this \(Device.name)") {
             allowRow(symbol: "calendar", colour: Color(hex: "E0453A"), title: "Calendar", done: tiles.calendarAllowed,
                      doneWord: "Allowed", id: "settings-allow-calendar") { Task { await tiles.allowCalendar() } }
-            allowRow(symbol: "bed.double.fill", colour: Color(hex: "4B3F8F"), title: "Sleep from Apple Health", done: tiles.healthAsked,
+            allowRow(symbol: "bed.double.fill", colour: Color(hex: "4B3F8F"), title: "Sleep and body from Apple Health", done: tiles.bodyAsked,
                      doneWord: "Asked", id: "settings-allow-health") { Task { await tiles.allowHealth() } }
-            note("Apple does not tell apps whether you said yes; if the Sleep tile stays empty, allow it in the Health app.")
+            note("Sleep, Steps, Move and Heart tiles. Apple does not tell apps whether you said yes; if a tile stays empty, allow it in the Health app.")
+            note("Daylight is worked out on this \(Device.name) from the rough place the weather uses; nothing more is sent.")
             allowRow(symbol: "cloud.sun.fill", colour: Color(hex: "4A9BE8"), title: "Weather", done: tiles.weatherAllowed,
                      doneWord: "Allowed", id: "settings-allow-weather") { tiles.allowWeather() }
             note("The weather comes from Open-Meteo. Only your rough place, within about 10 km, is sent.")

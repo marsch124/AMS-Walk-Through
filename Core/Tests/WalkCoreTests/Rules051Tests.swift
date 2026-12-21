@@ -7,7 +7,7 @@ final class Rules051Tests: XCTestCase {
         let app = try XCTUnwrap(AppCatalog.entry("stopcomplaining"))
         XCTAssertEqual(app.links.map(\.url), ["amsstop://", "amsstop://evening", "amsstop://complained", "amsstop://today"])
         XCTAssertEqual(app.hex, "AF52DE"); XCTAssertEqual(app.tile, "complaints")
-        XCTAssertEqual(AppCatalog.all.count, 26)
+        XCTAssertEqual(AppCatalog.all.count, 29)   // 0.6: +Order Journey, Inventory, Backup Manager
         XCTAssertEqual(Set(AppCatalog.all.map(\.hex)).count, AppCatalog.all.count)
         XCTAssertEqual(TileCatalog.entry("complaints")?.app, "stopcomplaining")
 

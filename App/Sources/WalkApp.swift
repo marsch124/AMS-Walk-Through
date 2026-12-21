@@ -57,7 +57,7 @@ struct RootView: View {
                 TodayScreen(goToPlan: { tab = "plan" })
             }
             Tab("Board", systemImage: "square.grid.3x3.fill", value: "board") {
-                BoardScreen()
+                BoardScreen(goToToday: { tab = "today" }, goToSettings: { tab = "settings" })
             }
             Tab("Plan", systemImage: "calendar.day.timeline.left", value: "plan") { PlanScreen() }
             Tab("History", systemImage: "circle.grid.3x3.fill", value: "history") { HistoryScreen() }
