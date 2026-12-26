@@ -13,6 +13,9 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.6.2", date: "26 Dec 2026", new: [], changed: [], fixed: [
+            "A tap on a reminder, or on its \"Later\" could crash the app on the iPhone or iPad. Before: the app told iOS \"done\" in a way iOS does not allow and was closed. Now: the walk opens, and \"Later\" plans it again.",
+        ]),
         ChangeEntry(version: "0.6.1", date: "21 Dec 2026", new: [
             "Alongside can now be a step (amber, two people). Pick it in a step's app grid and put the step in any morning or evening list; the step opens Alongside. It needs Alongside 1.0.1 or newer, which has the link.",
         ], changed: [

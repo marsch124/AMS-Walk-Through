@@ -1,0 +1,6 @@
+Walk Through 0.6.2 — a tap on a reminder no longer crashes the app
+
+1. Tap a reminder when it comes: the walk opens; "Later" plans it again.
+2. Try it with the app closed (swiped away) and with the app in the background.
+
+Nothing else changed.

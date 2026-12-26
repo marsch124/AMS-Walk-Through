@@ -260,7 +260,16 @@ final class ReminderTaps: NSObject, UNUserNotificationCenterDelegate {
     /// Set by the app once it is up; a tap that came before waits here.
     @MainActor var onOpen: (() -> Void)? { didSet { if waiting, let onOpen { waiting = false; onOpen() } } }
     @MainActor private var waiting = false
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    /// 🚨 Keep the form WITH a completion handler: the `async` form tells iOS "handled" from a background thread, and
+    /// UIKit stops the app for that (crash on a tap on a reminder, AMS Stop Complaining, 26 Dec 2026). Here: main thread.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        Task { @MainActor in
+            await self.take(response)
+            completionHandler()
+        }
+    }
+    private func take(_ response: UNNotificationResponse) async {
         let id = response.actionIdentifier
         if id.hasPrefix("later."), let m = Int(id.dropFirst(6)) {
             await MainActor.run { ReminderCenter.later(m, from: response.notification.request.content) }
@@ -269,8 +278,9 @@ final class ReminderTaps: NSObject, UNUserNotificationCenterDelegate {
         guard id == UNNotificationDefaultActionIdentifier else { return }
         await MainActor.run { if let f = onOpen { f() } else { waiting = true } }
     }
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        DispatchQueue.main.async { completionHandler([.banner, .sound]) }
     }
 }
 
