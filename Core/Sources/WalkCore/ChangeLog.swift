@@ -13,6 +13,11 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.6.3", date: "26 Dec 2026", new: [], changed: [], fixed: [
+            "\"Later\" on a reminder while the app is closed. Before: the app could be put to sleep before the new reminder was planned. Now: it is planned first.",
+            "Notifications switched off in the system's Settings. Before: Settings here still showed the reminders as on and said nothing. Now: an orange line says so.",
+            "Switching the reminders off no longer makes the screen wait.",
+        ]),
         ChangeEntry(version: "0.6.2", date: "26 Dec 2026", new: [], changed: [], fixed: [
             "A tap on a reminder, or on its \"Later\" could crash the app on the iPhone or iPad. Before: the app told iOS \"done\" in a way iOS does not allow and was closed. Now: the walk opens, and \"Later\" plans it again.",
         ]),

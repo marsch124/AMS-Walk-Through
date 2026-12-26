@@ -1,0 +1,4 @@
+Walk Through 0.6.3 — reminders
+
+1. Close the app, hold a reminder and press "Later: 10 min": it comes again after 10 minutes.
+2. Switch notifications off for Walk Through in the iPhone's Settings, then open Settings here: an orange line says so.

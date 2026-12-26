@@ -8,6 +8,7 @@ struct SettingsScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @State private var remindersOn = ReminderCenter.isOn
+    @Environment(\.scenePhase) private var phase
     @State private var remindersDenied = false
     @State private var copyNote = ""
     @State private var nudge = ReminderCenter.nudgeOn
@@ -119,6 +120,10 @@ struct SettingsScreen: View {
                 })).labelsHidden().tint(Color(hex: "D9506E")).accessibilityIdentifier("settings-nudge")
             }
             note("This \(Device.name) only. The times are set per place in Plan. Mornings ring a rising chime, evenings a soft falling one. Press and hold a reminder for \"Later: 10, 30 or 60 min\". Tapping a reminder starts step 1.")
+        }
+        .task(id: phase) {   // also when he comes back from the system's Settings
+            let refused = await ReminderCenter.refused()
+            if remindersOn || !refused { remindersDenied = refused }
         }
     }
 

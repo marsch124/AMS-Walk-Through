@@ -804,3 +804,8 @@ Senders from 21 Dec 2026: Financial Steward (wealth, budget), Triathlon Training
 
 ## 23. 0.6.2 (26 Dec 2026) — a tap on a reminder no longer crashes
 - The notification delegate uses the forms with a completion handler and calls it on the main thread. The `async` forms answered from a background thread and UIKit stopped the app (seen in AMS Stop Complaining, 24 and 26 Dec 2026). Nothing else changed. No data rule changed, so no new data test.
+
+## 24. 0.6.3 (26 Dec 2026) — reminders
+- "Later" waits until the system has taken the new reminder before it answers iOS.
+- Settings › Reminders looks at the system's permission each time it opens and shows the existing orange line when it is refused.
+- Switching off takes the planned reminders away on a background thread.

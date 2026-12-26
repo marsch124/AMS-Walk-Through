@@ -212,23 +212,41 @@ enum ReminderCenter {
         UNNotificationSound(named: UNNotificationSoundName(slotKey.hasSuffix("m") ? "walk-morning.caf" : "walk-evening.caf"))
     }
 
+    /// 🚨 Never on the screen's thread: taking a planned reminder away WAITS for the system's notification service, and the app
+    /// stands still for as long as that is slow (seen in AMS Stop Complaining, 26 Dec 2026). One at a time, in order.
+    private static let line = DispatchQueue(label: "com.schabbauer.AMSWalkThrough.reminders", qos: .utility)
+    private static func offScreen(_ work: @escaping () -> Void) async {
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in line.async { work(); c.resume() } }
+    }
+    /// Counts the plans: an older one that is still running stops when a newer one begins.
+    private static var round = 0
+
     static func replan(_ data: WalkData) {
         guard !Store.isDemo, !Store.isUITesting else { return }
-        let center = UNUserNotificationCenter.current()
+        round += 1
+        let mine = round
         let planned = isOn ? Reminders.plan(data, from: Date(), days: 7, nudge: nudgeOn) : []
-        center.getPendingNotificationRequests { old in
+        Task { @MainActor in
+            await offScreen {}   // a removal asked for earlier (switched off) is through first
+            let center = UNUserNotificationCenter.current()
+            let old = await center.pendingNotificationRequests().map(\.identifier)
+            guard mine == round else { return }
             // "Later" reminders he asked for himself stay ("later." ids) unless that walk-through has started.
             let started = Set(data.runs.filter { !$0.isRemoved }.map(\.id))
-            center.removePendingNotificationRequests(withIdentifiers: old.map(\.identifier).filter {
-                $0.hasPrefix("walk.") || ($0.hasPrefix("later.") && started.contains(String($0.dropFirst(6).prefix(12))))
-            })
+            // Only what is no longer planned goes; the rest is replaced one by one (same id), so an app stopped halfway still has them.
+            let wanted = Set(planned.map(\.id))
+            let gone = old.filter {
+                ($0.hasPrefix("walk.") && !wanted.contains($0)) || ($0.hasPrefix("later.") && started.contains(String($0.dropFirst(6).prefix(12))))
+            }
+            if !gone.isEmpty { await offScreen { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: gone) } }
             for p in planned {
+                guard mine == round else { return }
                 let content = UNMutableNotificationContent()
                 content.title = p.title; content.body = p.body; content.sound = sound(p.slotKey)
                 content.categoryIdentifier = category
                 content.userInfo = ["day": p.day, "slot": p.slotKey]
                 let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: p.date)
-                center.add(UNNotificationRequest(identifier: p.id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+                try? await center.add(UNNotificationRequest(identifier: p.id, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
             }
         }
     }
@@ -240,16 +258,21 @@ enum ReminderCenter {
         return ok
     }
     /// "Later: 10 min" pressed on a reminder: the same reminder again after that many minutes.
-    static func later(_ minutes: Int, from content: UNNotificationContent) {
+    static func later(_ minutes: Int, from content: UNNotificationContent) async {
         let c = (content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
         let day = (content.userInfo["day"] as? String) ?? "", slot = (content.userInfo["slot"] as? String) ?? "e"
         let id = "later." + day + "-" + String(slot.suffix(1)) + ".\(Int(Date().timeIntervalSince1970))"
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c,
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c,
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(minutes * 60), repeats: false)))
     }
     static func switchOff() {
         UserDefaults.standard.set(false, forKey: "reminders.on")
-        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        round += 1
+        line.async { UNUserNotificationCenter.current().removeAllPendingNotificationRequests() }
+    }
+    /// Notifications are switched off for the app in the system's Settings: nothing would ring.
+    static func refused() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 }
 
@@ -272,7 +295,7 @@ final class ReminderTaps: NSObject, UNUserNotificationCenterDelegate {
     private func take(_ response: UNNotificationResponse) async {
         let id = response.actionIdentifier
         if id.hasPrefix("later."), let m = Int(id.dropFirst(6)) {
-            await MainActor.run { ReminderCenter.later(m, from: response.notification.request.content) }
+            await ReminderCenter.later(m, from: response.notification.request.content)
             return
         }
         guard id == UNNotificationDefaultActionIdentifier else { return }
