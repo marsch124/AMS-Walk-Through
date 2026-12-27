@@ -63,6 +63,12 @@ public struct Step: Record {
         title = try c.get(.title, ""); line = try c.get(.line, ""); app = try c.get(.app, ""); link = try c.get(.link, "")
         must = try c.get(.must, true); minutes = try c.get(.minutes, 1); tile = try c.get(.tile, "")
         symbol = try c.get(.symbol, ""); colour = try c.get(.colour, ""); repeats = try c.get(.repeats, .always)
+        // 0.6.4: a step of an app that was replaced opens the new app — the same on every device, whatever saved it.
+        if let new = AppCatalog.replaced[app] {
+            if app == "packtrack", title == "PackTrack" { title = "Order Journey" }
+            app = new
+        }
+        link = AppCatalog.currentLink(link)
     }
 }
 
@@ -333,6 +339,8 @@ public struct StepResult: Codable, Equatable, Identifiable {
         let c = try d.container(keyedBy: CodingKeys.self)
         stepID = try c.get(.stepID, ""); title = try c.get(.title, ""); app = try c.get(.app, ""); state = try c.get(.state, .open)
         note = try c.get(.note, ""); reason = try c.get(.reason, ""); extra = try c.get(.extra, false)
+        // 0.6.4: a step still open in today's walk-through follows its new app; what is done or skipped stays as it was.
+        if state == .open, app == "packtrack" { if title == "PackTrack" { title = "Order Journey" }; app = "orderjourney" }
     }
     /// The answers to "Why skip?" (0.4: a clear question with four answers; older walk-throughs keep their words).
     public static let reasons = ["busy", "not needed today", "later", "other"]

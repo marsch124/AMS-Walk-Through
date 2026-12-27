@@ -156,7 +156,7 @@ struct SettingsScreen: View {
 
     private var otherTiles: some View {
         card("Tiles from other apps") {
-            row("square.grid.2x2.fill", Color(hex: "8E4FD0"), "Tiles of your other apps show Open until those apps share their figures. PackTrack and CountDown are web apps: their figures cannot be read.") { EmptyView() }
+            row("square.grid.2x2.fill", Color(hex: "8E4FD0"), "Tiles of your other apps show Open until those apps share their figures.") { EmptyView() }
             row("wand.and.stars", Color(hex: "C2378A"), "Example figures", "Tiles without figures show invented ones, marked Demo") {
                 Toggle("Example figures", isOn: $tiles.examples).labelsHidden().tint(Color(hex: "C2378A")).accessibilityIdentifier("settings-examples")
             }
@@ -324,11 +324,11 @@ private struct LinkTestScreen: View {
                         }
                         Spacer(minLength: 4)
                         if let ok {
-                            Label(ok ? "Opens" : "Not here", systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            Label(ok ? "Opens" : a.links.first.flatMap { AppCatalog.fallback($0.url) } != nil ? "Web page" : "Not here", systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
                                 .font(.footnote.weight(.bold)).foregroundStyle(ok ? Theme.done : Theme.skipped)
                         }
                         if let u = a.links.first.flatMap({ URL(string: $0.url) }) {
-                            Button("Open") { UIApplication.shared.open(u, options: [:]) { r in Task { @MainActor in opened[a.key] = r; found[a.key] = r } } }
+                            Button("Open") { LinkOpener.open(u) { r in Task { @MainActor in opened[a.key] = r; if AppCatalog.fallback(u.absoluteString) == nil { found[a.key] = r } } } }
                                 .buttonStyle(.bordered).tint(a.colour).controlSize(.small)
                         }
                     }

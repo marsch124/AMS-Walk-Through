@@ -236,7 +236,7 @@ struct BoardScreen: View {
               case let address = AppCatalog.calendarLink(first, fantastical: CalendarChoice.fantastical, evening: shownPart == .evening), let url = URL(string: address) else {
             note = "\(t.name) cannot be opened from here yet."; return
         }
-        UIApplication.shared.open(url, options: [:]) { ok in
+        LinkOpener.open(url) { ok in
             if !ok { Task { @MainActor in note = "\(app.name) did not open. It may not be on this device, or it has no link yet." } }
         }
     }
@@ -298,7 +298,7 @@ private struct TileChooser: View {
                 AppIconView(app: t.app, symbol: t.symbol, colour: t.colour, size: 32)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(t.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                    Text(t.source == .phone ? "figures from this \(Device.name)" : t.source == .web ? "web app \u{00B7} opens only" : "opens the app \u{00B7} figures come later")
+                    Text(t.source == .phone ? "figures from this \(Device.name)" : "opens the app \u{00B7} figures come later")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()

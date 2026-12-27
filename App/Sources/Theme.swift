@@ -94,7 +94,8 @@ struct AppIconView: View {
     var colour: Color
     var size: CGFloat = 36
     var body: some View {
-        if !app.isEmpty, let img = UIImage(named: "appicon-\(app)") {
+        // A walked step of a replaced app shows the new app's icon (0.6.4).
+        if !app.isEmpty, let img = UIImage(named: "appicon-\(AppCatalog.replaced[app] ?? app)") {
             Image(uiImage: img).resizable().interpolation(.high)
                 .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))

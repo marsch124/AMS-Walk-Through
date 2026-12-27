@@ -1,0 +1,7 @@
+Walk Through 0.6.4: calmer step card, right links
+
+1. Start a walk: the card shows only "About 15 min left", and the panel with figures is gone.
+2. The Next row shows only the app, without a second line.
+3. Press Done: "Note" and "Not done" are two small buttons of the same size.
+4. The PackTrack step is now Order Journey and opens that app. The tile on the Board too.
+5. Settings, Test all links: every app you use says "Opens".

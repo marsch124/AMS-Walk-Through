@@ -13,6 +13,18 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.6.4", date: "27 Dec 2026", new: [
+            "Breath & Cold can be a step: Cold Shower, Breathing or Apnea.",
+        ], changed: [
+            "The step card is calmer. Before: \"Step 1 of 8 · about 15 min left\" and a panel with the app's figures. Now: only the minutes left; the bars on top show where you are, the figures stay on the Board.",
+            "The \"Next\" row on the iPhone. Before: the app and a second line under it. Now: only the app.",
+            "After Done. Before: a green \"Add a note\" pill beside an outlined \"Not done\". Now: two small buttons of the same size, \"Note\" and \"Not done\", each with its sign.",
+            "Your apps a step can open: 29 now, 30 before. PackTrack is Order Journey, and Apnea is part of Breath & Cold.",
+        ], fixed: [
+            "The PackTrack step and its tile. Before: they opened the old web page. Now: they open Order Journey, with its name and icon. Your steps change by themselves.",
+            "An Apnea step. Before: it opened the retired app. Now: it opens Apnea in Breath & Cold.",
+            "CountDown. Before: always the web page. Now: the real app as soon as its next version answers links; until then still the web page.",
+        ]),
         ChangeEntry(version: "0.6.3", date: "26 Dec 2026", new: [], changed: [], fixed: [
             "\"Later\" on a reminder while the app is closed. Before: the app could be put to sleep before the new reminder was planned. Now: it is planned first.",
             "Notifications switched off in the system's Settings. Before: Settings here still showed the reminders as on and said nothing. Now: an orange line says so.",

@@ -50,10 +50,8 @@ public enum AppCatalog {
                  links: [AppLink("Open", "amsfermentlog://")], tile: "ferment"),
         AppEntry(key: "seedboard", name: "Seedboard", symbol: "leaf.fill", hex: "5FA83A",
                  links: [AppLink("Open", "seedboard://")], tile: "seedboard"),
-        AppEntry(key: "packtrack", name: "PackTrack", symbol: "shippingbox.fill", hex: "A0673A",
-                 links: [AppLink("Open", "https://marsch124.github.io/AMS-PackTrack/")], tile: "packtrack"),
         AppEntry(key: "countdown", name: "CountDown", symbol: "hourglass", hex: "C2378A",
-                 links: [AppLink("Open", "https://marsch124.github.io/AMS-CountDown/")], tile: "countdown"),
+                 links: [AppLink("Open", AppCatalog.countdownOpen)], tile: "countdown"),
         AppEntry(key: "big12s", name: "Big 12S", symbol: "book.closed.fill", hex: "3B3FA8",
                  links: [AppLink("Today", "big12s://today")], tile: "big12s"),
         AppEntry(key: "workout", name: "Workout Companion", symbol: "dumbbell.fill", hex: "B5451B",
@@ -64,8 +62,10 @@ public enum AppCatalog {
                  links: [AppLink("Open", "amspacking://")], tile: ""),
         AppEntry(key: "watchlater", name: "WatchLater", symbol: "play.rectangle.fill", hex: "C0392B",
                  links: [AppLink("Open", "amswatchlater://")], tile: ""),
-        AppEntry(key: "apnea", name: "Apnea", symbol: "lungs.fill", hex: "2F6FB7",
-                 links: [AppLink("Today", "amsapnea://today")], tile: ""),
+        // 0.6.4: Apnea lives in Breath & Cold since 26 Dec 2026, beside Cold Shower and Breathing.
+        AppEntry(key: "breathcold", name: "Breath & Cold", symbol: "lungs.fill", hex: "2F6FB7",
+                 links: [AppLink("Cold Shower", "amsbreathcold://cold"), AppLink("Breathing", "amsbreathcold://breathe"),
+                         AppLink("Apnea", "amsbreathcold://apnea")], tile: ""),
         AppEntry(key: "divelog", name: "Dive Log", symbol: "water.waves", hex: "1F4E9E",
                  links: [AppLink("Open", "amsdivelog://")], tile: ""),
         AppEntry(key: "fantastical", name: "Fantastical", symbol: "calendar.badge.clock", hex: "B8323C",
@@ -81,7 +81,7 @@ public enum AppCatalog {
                  links: [AppLink("Open", "x-apple-health://")], tile: "steps"),
         // 0.6 (his note of 21 Dec 2026): three more of his apps a step can open.
         AppEntry(key: "orderjourney", name: "Order Journey", symbol: "box.truck.fill", hex: "CC5A71",
-                 links: [AppLink("Open", "amsorderjourney://")], tile: ""),
+                 links: [AppLink("Open", "amsorderjourney://")], tile: "packtrack"),
         AppEntry(key: "inventory", name: "Inventory", symbol: "archivebox.fill", hex: "8C6D1F",
                  links: [AppLink("Open", "amsinventory://")], tile: ""),
         AppEntry(key: "backup", name: "Backup Manager", symbol: "externaldrive.fill", hex: "5D6B7A",
@@ -90,7 +90,23 @@ public enum AppCatalog {
         AppEntry(key: "alongside", name: "Alongside", symbol: "person.2.fill", hex: "E3A33B",
                  links: [AppLink("Open", "amsalongside://")], tile: ""),
     ]
-    public static func entry(_ key: String) -> AppEntry? { all.first { $0.key == key } }
+    public static func entry(_ key: String) -> AppEntry? { let k = replaced[key] ?? key; return all.first { $0.key == k } }
+
+    /// 0.6.4: apps that were replaced by another app of his. Old records keep their key and show the new app.
+    public static let replaced = ["packtrack": "orderjourney", "apnea": "breathcold"]
+    /// CountDown is a real app since 26 Dec 2026. Until a version of it answers this link, the web page opens instead.
+    public static let countdownOpen = "amscountdown://"
+    /// The page to open when nothing on the device answers `link`; nil = none.
+    public static func fallback(_ link: String) -> String? {
+        link.hasPrefix(countdownOpen) ? "https://marsch124.github.io/AMS-CountDown/" : nil
+    }
+    /// An address saved by an older version, as it is today (0.6.4). Any other address stays as it is.
+    public static func currentLink(_ link: String) -> String {
+        if link.hasPrefix("https://marsch124.github.io/AMS-PackTrack") { return "amsorderjourney://" }
+        if link.hasPrefix("https://marsch124.github.io/AMS-CountDown") { return countdownOpen }
+        if link.hasPrefix("amsapnea:") { return "amsbreathcold://apnea" }
+        return link
+    }
 
     /// Each app's course (0.3): an interactive page with a practice screen, from the Apps Overview list
     /// (Tools/catalog.py, its tour lines). Apple's own apps have none.
@@ -98,9 +114,9 @@ public enum AppCatalog {
         "paragon": "G6GJkFhwSiYCFgZPCLGzKa", "tracking": "SnQp9wQLrdGd9eCYsJzADQ", "morning": "1PWkXsNjFj22m2xm81eFrt",
         "steward": "GdymmwGbU67e9fCg4796Dp", "triathlon": "8rLownadXakfs4pMQhpstf", "health": "3ojFo1fqx25Jr979TQY2nK",
         "subscriptions": "8ysK1Z6uonbaXmAELTg9Xf", "reading": "JD2od3Mi35gxhsLJpxggu3", "ferment": "UYUhghCW7xmcPpU9xtuCVs",
-        "seedboard": "AnaUyTt4xRMCaiTzk9w84i", "packtrack": "TaJRJdTrvcveMpyPYJKnzW", "countdown": "CYQ1T4faX7JS7yqmwbhFNq",
+        "seedboard": "AnaUyTt4xRMCaiTzk9w84i", "countdown": "CYQ1T4faX7JS7yqmwbhFNq",
         "big12s": "LRDJ9gb9S5mR1yu4vncMax", "workout": "L6QtPx64LCCaftQnrr4pjf", "shopping": "DHhUNRoZeieDAjxbiGGPeL",
-        "packing": "PEJ3eGyM4p625Cj6kZYQU2", "watchlater": "P5Mv3cJ29Rzfr8tDxLEWzD", "apnea": "NdnpdYAyj9Z1otDzk3fu6o",
+        "packing": "PEJ3eGyM4p625Cj6kZYQU2", "watchlater": "P5Mv3cJ29Rzfr8tDxLEWzD",
         "divelog": "X4TUBJ5mCjo9d6M7toztSQ",
     ].mapValues { "https://claude.ai/artifact/" + $0 }
     /// Walk Through's own course.
@@ -173,8 +189,6 @@ public enum TileSource: String, Equatable {
     case phone
     /// From another AMS app: figures arrive when that app starts sharing them.
     case app
-    /// A web app: it can be opened, but its figures live inside the web page and cannot be read.
-    case web
 }
 
 public struct TileEntry: Equatable, Identifiable {
@@ -198,8 +212,8 @@ public enum TileCatalog {
         TileEntry(key: "sleep", name: "Sleep", app: "morning", symbol: "bed.double.fill", hex: "E58A2E", source: .phone),
         TileEntry(key: "training", name: "Training", app: "triathlon", symbol: "figure.run", hex: "F0792A", source: .app),
         TileEntry(key: "weather", name: "Weather", app: "weather", symbol: "cloud.sun.fill", hex: "4A9BE8", source: .phone),
-        TileEntry(key: "packtrack", name: "PackTrack", app: "packtrack", symbol: "shippingbox.fill", hex: "A0673A", source: .web),
-        TileEntry(key: "countdown", name: "CountDown", app: "countdown", symbol: "hourglass", hex: "C2378A", source: .web),
+        TileEntry(key: "packtrack", name: "Order Journey", app: "orderjourney", symbol: "box.truck.fill", hex: "CC5A71", source: .app),
+        TileEntry(key: "countdown", name: "CountDown", app: "countdown", symbol: "hourglass", hex: "C2378A", source: .app),
         TileEntry(key: "subscriptions", name: "Subscriptions", app: "subscriptions", symbol: "arrow.triangle.2.circlepath", hex: "8E4FD0", source: .app),
         TileEntry(key: "health", name: "Health Mgt", app: "health", symbol: "heart.text.square.fill", hex: "D9506E", source: .app),
         TileEntry(key: "reading", name: "Reading", app: "reading", symbol: "book.fill", hex: "7A8F2A", source: .app),

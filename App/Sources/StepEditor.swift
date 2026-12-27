@@ -68,7 +68,7 @@ struct StepEditor: View {
                     mustCard
                     minutesCard
                     repeatsCard
-                    PartHeading(text: "Tile on the card", colour: Theme.plan)
+                    PartHeading(text: "Tile", colour: Theme.plan)
                     tileGrid
                 }
                 .padding(Theme.edge)

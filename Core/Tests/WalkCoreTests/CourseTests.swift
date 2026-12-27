@@ -8,7 +8,7 @@ final class CourseTests: XCTestCase {
             let app = AppCatalog.entry(t.app)
             XCTAssertNotNil(app, t.key)
             if ["calendar", "weather", "applehealth"].contains(t.app) { XCTAssertNil(app?.course, t.key) }
-            else if t.app == "stopcomplaining" { continue } // 0.5.1: no course made yet
+            else if ["stopcomplaining", "orderjourney"].contains(t.app) { continue } // no course made yet
             else { XCTAssertTrue(app?.course?.hasPrefix("https://claude.ai/artifact/") == true, t.key) }
         }
         XCTAssertTrue(AppCatalog.courses.keys.allSatisfy { AppCatalog.entry($0) != nil })

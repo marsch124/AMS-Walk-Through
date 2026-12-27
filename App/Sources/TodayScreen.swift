@@ -19,6 +19,9 @@ struct TodayScreen: View {
     @State private var addingStep = false
     /// Counts up twice a minute so a page left open follows the clock (morning → evening at 15:00).
     @State private var beat = 0
+    /// Both buttons after Done are as wide as the longer word.
+    @ScaledMetric(relativeTo: .subheadline) private var stripWidth = 100.0
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var now: (day: String, slot: Slot) { walk.now }
     private var isEmpty: Bool { store.data.liveSteps.isEmpty && store.data.liveLists.isEmpty }
@@ -209,21 +212,20 @@ struct TodayScreen: View {
             .background(Theme.wash(Theme.today, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         if let j = walk.justTicked, run.record.results.first(where: { $0.stepID == j.stepID })?.state.isTicked == true {
-            HStack(spacing: 8) {
-                Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Theme.done)
-                Text("\(j.title) ticked").font(.subheadline.weight(.semibold)).lineLimit(1)
-                Spacer()
-                // Two clear buttons (0.4: he saw only "Not done" before): a filled "Add a note", an outlined "Not done".
-                Button { noteText = ""; noteFor = j } label: {
-                    Label("Add a note", systemImage: "square.and.pencil").font(.subheadline.weight(.bold)).foregroundStyle(.white)
-                        .padding(.horizontal, 10).padding(.vertical, 6).background(Theme.done, in: Capsule())
+            // The tick says "ticked". Two quiet buttons of one size and one look (0.6.4); larger text puts them below the name.
+            let below = AnyLayout(VStackLayout(alignment: .leading, spacing: 6)), beside = AnyLayout(HStackLayout(spacing: 6))
+            let strip = textSize > .large ? below : beside, pair = textSize.isAccessibilitySize ? below : beside
+            strip {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Theme.done)
+                    Text(j.title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                        .accessibilityLabel("\(j.title) ticked")
                 }
-                .accessibilityIdentifier("run-note")
-                Button { walk.notDone(j) } label: {
-                    Text("Not done").font(.subheadline.weight(.bold)).foregroundStyle(Theme.ink(Theme.done, scheme))
-                        .padding(.horizontal, 10).padding(.vertical, 6).overlay(Capsule().strokeBorder(Theme.done, lineWidth: 1.5))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                pair {
+                    stripButton("Note", "square.and.pencil") { noteText = ""; noteFor = j }.accessibilityIdentifier("run-note")
+                    stripButton("Not done", "arrow.uturn.backward") { walk.notDone(j) }.accessibilityIdentifier("run-not-done")
                 }
-                .accessibilityIdentifier("run-not-done")
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(Theme.wash(Theme.done, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -261,6 +263,20 @@ struct TodayScreen: View {
         }.accessibilityIdentifier("run-add-step")
     }
 
+    private func stripButton(_ word: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol).font(.body.weight(.semibold))
+                Text(word).font(.subheadline.weight(.semibold)).lineLimit(1)
+            }
+            .foregroundStyle(Theme.ink(Theme.done, scheme))
+            .frame(minWidth: stripWidth, minHeight: 28)
+            .background(Theme.card(scheme), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Rectangle().inset(by: -6))
+        }
+        .buttonStyle(.plain)
+    }
+
     private func step(_ r: StepResult) -> Step? { store.data.step(r.stepID) }
     private func colour(of r: StepResult) -> Color {
         if let s = step(r) { return s.shownColour }
@@ -271,17 +287,16 @@ struct TodayScreen: View {
     /// The step card (0.4): washed in the part's colour (yellow morning, lilac evening) with a strong border,
     /// the app's real icon, the Open button in the app's colour, and Back, Skip, Done low in thumb reach.
     private func bigCard(_ r: StepResult, _ run: Run) -> some View {
-        let s = step(r), c = colour(of: r), reading = tiles.reading(s?.tile ?? "")
+        let s = step(r), c = colour(of: r)
         let hasLink = !(s?.link.isEmpty ?? true)
         let ink = Theme.onFill(part, scheme)
         return VStack(spacing: 8) {
-            Text("Step \(run.place) of \(run.total) \u{00B7} about \(walk.minutesLeft) min left").font(.footnote.weight(.semibold))
+            Text("About \(walk.minutesLeft) min left").font(.footnote.weight(.semibold))
                 .accessibilityIdentifier("run-place")
             AppIconView(app: s.map { $0.symbol.isEmpty ? $0.app : "" } ?? r.app, symbol: symbol(of: r), colour: c, size: 76)
             Text(r.title).font(.largeTitle.weight(.heavy)).multilineTextAlignment(.center).minimumScaleFactor(0.6).lineLimit(2)
                 .accessibilityIdentifier("run-title")
             if let line = s?.line, !line.isEmpty { Text(line).font(.title3).multilineTextAlignment(.center) }
-            if reading.hasFigures { StepTilePanel(reading: reading, colour: c).padding(.top, 4) }
             Spacer(minLength: 10)
             Button { walk.open(r) } label: {
                 Text(s?.openWords ?? "Done").font(.title3.weight(.bold)).foregroundStyle(.white)
@@ -307,7 +322,7 @@ struct TodayScreen: View {
         }
         .foregroundStyle(ink)
         .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 440)
+        .frame(maxWidth: .infinity, minHeight: 360)
         .background(Theme.fill(part, scheme), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Theme.strong(part), lineWidth: 2.5))
     }
@@ -320,7 +335,7 @@ struct TodayScreen: View {
 
     private func nextCard(_ r: StepResult) -> some View {
         let s = step(r)
-        return StepRow(step: s, title: "Next \u{00B7} " + r.title, line: s?.line ?? "", reading: tiles.reading(s?.tile ?? ""), state: .open,
+        return StepRow(step: s, title: "Next \u{00B7} " + r.title, line: "", reading: tiles.reading(s?.tile ?? ""), state: .open,
                        symbol: symbol(of: r), colour: colour(of: r))
     }
 
@@ -397,6 +412,10 @@ struct StepRow: View {
     var reason: String = ""
     @Environment(\.colorScheme) private var scheme
 
+    /// The small line under the title; "" = none.
+    private var under: String {
+        state == .selfDone ? "ticked by itself" : state == .skipped ? "skipped" + (reason.isEmpty ? "" : " \u{00B7} " + reason) : (note.isEmpty ? line : "\u{201C}" + note + "\u{201D}")
+    }
     private var c: Color { colour ?? step?.shownColour ?? Color(hex: AppCatalog.plainHex) }
     var body: some View {
         HStack(spacing: 8) {
@@ -414,8 +433,7 @@ struct StepRow: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline.weight(.bold)).lineLimit(1)
-                Text(state == .selfDone ? "ticked by itself" : state == .skipped ? "skipped" + (reason.isEmpty ? "" : " \u{00B7} " + reason) : (note.isEmpty ? line : "\u{201C}" + note + "\u{201D}"))
-                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                if !under.isEmpty { Text(under).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 4)
             if let takeBack {

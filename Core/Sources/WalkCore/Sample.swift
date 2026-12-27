@@ -25,7 +25,7 @@ public extension WalkData {
             s("inbox", "PARAGON inbox", "Empty the inbox", "paragon", "amspara:///list/inbox", must: false, min: 4, symbol: "tray.full.fill"),
             s("subs", "Subscriptions", "Anything renewing this week?", "subscriptions", "amssubscriptions://inbox", must: false, min: 1, tile: "subscriptions"),
             s("seed", "Seedboard", "Sort the waiting seeds", "seedboard", "seedboard://", must: false, min: 3, tile: "seedboard"),
-            s("parcels", "PackTrack", "Parcels on the way", "packtrack", "https://marsch124.github.io/AMS-PackTrack/", must: false, min: 1, tile: "packtrack"),
+            s("parcels", "Order Journey", "Parcels on the way", "orderjourney", "amsorderjourney://", must: false, min: 1, tile: "packtrack"),
             s("health", "Health Mgt", "Anything due this week?", "health", "amshealth://", must: false, min: 2, tile: "health"),
             s("reading", "Reading", "Note today\u{2019}s pages", "reading", "amsreading://", must: false, min: 1, tile: "reading"),
         ]

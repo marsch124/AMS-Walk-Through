@@ -308,7 +308,7 @@ On iPad the content is at most 980 wide.
 - The progress bar (one short capsule per step; the spoken label "N of M steps behind you").
 - When a step was just ticked (Done, or coming back): a green strip "<title> ticked" with **Not done** (`run-not-done`) sits above the step card. Not done takes the tick back and keeps the step open (4.3). The strip disappears when another action is taken, or when the step is no longer ticked.
 - On iPhone: the **step card** and, below, one "Next · <title>" row (only when a next step exists). On iPad: the step card on the left (at most 560 wide) and the list of all steps with their states on the right (at most 400 wide); there is no "Next" row on iPad.
-- Step card (colour of the step): "Step N of M · <list name>" (`run-place`), a big symbol, the title (`run-title`, at most 2 lines), the step's line, the step's tile as a panel when it has figures, then the main button (`run-open`: "Open <app>" or "Done"). Under it: **Skip** (`run-skip`, grey-arrow-in-a-circle symbol) at the left and, only when the step has a link, **Done** (`run-done`, tick symbol) at the right.
+- Step card (colour of the step): "About X min left" (`run-place`), a big symbol, the title (`run-title`, at most 2 lines), the step's line, then the main button (`run-open`: "Open <app>" or "Done"). Under it: **Skip** (`run-skip`, grey-arrow-in-a-circle symbol) at the left and, only when the step has a link, **Done** (`run-done`, tick symbol) at the right.
 - Main button: if the step has a link, it opens the address and waits for the return (4.4); if not, it ticks the step.
 - Done ticks the step without opening anything. Skip skips it. After every action, steps whose tile says nothing is open tick by themselves.
 - **Start over** (`run-start-over`, small grey): asks "Start this walk-through over?" with "The ticks of this <morning|evening> are taken away." Buttons "Start over" (destructive) and "Keep going".
@@ -371,7 +371,7 @@ Today's step rows (`StepRow`): a large badge in the step's colour with a tick ba
 4. **On the card**: Title (`step-title`) and "What to do there" (`step-line`).
 5. **Must step** switch (`step-must`); "Must steps stay in the Short version."
 6. **About N min** stepper (`step-minutes`), 1 to 30.
-7. **Tile on the card**: "None" (`step-tile-none`) or one of the 15 tiles (`step-tile-<key>`).
+7. **Tile** (its figures show in the step rows and let the step tick itself): "None" (`step-tile-none`) or one of the 15 tiles (`step-tile-<key>`).
 - Save: an empty title becomes the app name, or the other app's name, or "Step". A step opened from the library, changed, and used in **more than one** list asks "Used in N lists": "Change it everywhere" or "Save as a new step" (the old step stays in the library; the button reads "Save as a new step for this list" when the editor was opened from a list, "... in the library" otherwise; from a list the new step replaces the old only in that list, and that change is saved at once). A step that was removed on another device while the editor was open asks "This step was removed on another device." with "Save it as a new step" and Cancel. Changing the app drops a custom symbol and colour (another app gets its own).
 - A new step: no app, must, 2 minutes.
 
@@ -387,7 +387,7 @@ Today's step rows (`StepRow`): a large badge in the step's colour with a tick ba
 Five cards (at most 640 wide):
 1. **Reminders**: switch "Remind me at each walk-through's time" (`settings-reminders`); a red note if iOS notifications are off; "This iPhone only. The times are set per place in Plan." Switching on asks for the notification permission (alert, sound).
 2. **Tiles from this iPhone**: Calendar — "Allow" (`settings-allow-calendar`) or "Allowed"; Sleep from Apple Health — "Allow" (`settings-allow-health`) or "Asked" (an allowed or asked row shows an open lock), with the note "Apple does not tell apps whether you said yes; if the Sleep tile stays empty, allow it in the Health app."; Weather — "Allow" (`settings-allow-weather`) or "Allowed", with "The weather comes from Open-Meteo. Only your rough place, within about 10 km, is sent."
-3. **Tiles from other apps**: "Tiles of your other apps show Open until those apps share their figures. PackTrack and CountDown are web apps: their figures cannot be read."
+3. **Tiles from other apps**: "Tiles of your other apps show Open until those apps share their figures."
 4. **Your data**: a cloud line (the storage notice if any; else "On this iPhone only — iCloud is off", or "Kept in iCloud" / "Kept in iCloud · last checked HH:MM"); **Safety copies** (`settings-copies`, "N kept") opening the copies page; **Make a copy now** — "Copy made." or "The copy could not be made."
 5. **About**: How it works (`settings-guide`), What's new (`settings-whatsnew`), and the version line "Version 0.1 (1)" (`settings-version`).
 
@@ -427,7 +427,7 @@ One card for each version, newest first (`whatsnew-<version>`): sparkle badge, "
 | inbox | PARAGON inbox | Empty the inbox | paragon (inbox page) | no | 4 | none (`tray.full.fill`) |
 | subs | Subscriptions | Anything renewing this week? | subscriptions | no | 1 | subscriptions |
 | seed | Seedboard | Sort the waiting seeds | seedboard | no | 3 | seedboard |
-| parcels | PackTrack | Parcels on the way | packtrack | no | 1 | packtrack |
+| parcels | Order Journey | Parcels on the way | orderjourney | no | 1 | packtrack |
 | health | Health Mgt | Anything due this week? | health | no | 2 | health |
 | reading | Reading | Note today's pages | reading | no | 1 | reading |
 
@@ -453,7 +453,7 @@ The examples plus 35 days of invented history before the shown day (both parts o
 | sleep | Sleep | Magic Morning | `4B3F8F` | `bed.double.fill` | this iPhone (Apple Health sleep, with permission) |
 | training | Training | Triathlon Training | `F0792A` | `figure.run` | other AMS app: no figures yet |
 | weather | Weather | Weather | `4A9BE8` | `cloud.sun.fill` | this iPhone (location and Open-Meteo, with permission) |
-| packtrack | PackTrack | PackTrack | `A0673A` | `shippingbox.fill` | web app: opens only, figures cannot be read |
+| packtrack | Order Journey | Order Journey | `CC5A71` | `box.truck.fill` | other app (the key keeps its old name) |
 | countdown | CountDown | CountDown | `C2378A` | `hourglass` | web app: opens only |
 | subscriptions | Subscriptions | Subscriptions | `8E4FD0` | `arrow.triangle.2.circlepath` | other AMS app: no figures yet |
 | health | Health Mgt | Health Mgt | `D9506E` | `heart.text.square.fill` | other AMS app: no figures yet |
@@ -461,7 +461,7 @@ The examples plus 35 days of invented history before the shown day (both parts o
 | ferment | Ferment Log | Ferment Log | `C9A227` | `waterbottle.fill` | other AMS app: no figures yet; the app has no link, so the tile cannot open it |
 | seedboard | Seedboard | Seedboard | `5FA83A` | `leaf.fill` | other AMS app: no figures yet |
 
-A tile's small picture is one of: none; a bar (0 to 1); a row of up to 10 dots (the dots shrink, down to 3 pt, so the row always fits its frame); a small line of values; a day strip from 06:00 to 22:00 with blocks. A tile with no figures shows its name, the app's symbol large and "Open". A step whose tile has no figures shows no tile panel and never ticks by itself.
+A tile's small picture is one of: none; a bar (0 to 1); a row of up to 10 dots (the dots shrink, down to 3 pt, so the row always fits its frame); a small line of values; a day strip from 06:00 to 22:00 with blocks. A tile with no figures shows its name, the app's symbol large and "Open". A step whose tile has no figures never ticks by itself.
 
 ## 9. App catalog
 
@@ -481,14 +481,13 @@ A tile's small picture is one of: none; a bar (0 to 1); a row of up to 10 dots (
 | reading | Reading | `7A8F2A` | `book.fill` | reading | Open: `amsreading://` |
 | ferment | Ferment Log | `C9A227` | `waterbottle.fill` | ferment | none (no link yet) |
 | seedboard | Seedboard | `5FA83A` | `leaf.fill` | seedboard | Open: `seedboard://` |
-| packtrack | PackTrack | `A0673A` | `shippingbox.fill` | packtrack | Open: `https://marsch124.github.io/AMS-PackTrack/` |
-| countdown | CountDown | `C2378A` | `hourglass` | countdown | Open: `https://marsch124.github.io/AMS-CountDown/` |
+| countdown | CountDown | `C2378A` | `hourglass` | countdown | Open: `amscountdown://` |
 | big12s | Big 12S | `3B3FA8` | `book.closed.fill` | none | Today: `big12s://today` |
 | workout | Workout Companion | `B5451B` | `dumbbell.fill` | none | Open: `amsworkouts://` |
 | shopping | Shopping Companion | `D4691E` | `cart.fill` | none | Open: `amsshopping://` |
 | packing | Packing | `5466C9` | `suitcase.fill` | none | Open: `amspacking://` |
 | watchlater | WatchLater | `C0392B` | `play.rectangle.fill` | none | Open: `amswatchlater://` |
-| apnea | Apnea | `2F6FB7` | `lungs.fill` | none | Today: `amsapnea://today` |
+| breathcold | Breath & Cold | `2F6FB7` | `lungs.fill` | none | Cold Shower: `amsbreathcold://cold`; Breathing: `amsbreathcold://breathe`; Apnea: `amsbreathcold://apnea` |
 | divelog | Dive Log | `1F4E9E` | `water.waves` | none | Open: `amsdivelog://` |
 | applehealth | Apple Health | `E0356B` | `heart.fill` | none | Open: `x-apple-health://` |
 
@@ -544,7 +543,7 @@ The weather is fetched from `api.open-meteo.com` (no account); the request holds
 (Still true in 0.2 unless section 16 says otherwise.)
 
 - **Figures from other AMS apps.** Wealth, Budget, Tasks, Habits, Training, Subscriptions, Health Mgt, Reading, Ferment Log and Seedboard show their name and "Open" until those apps share figures. Only Calendar, Sleep and Weather show figures (from the iPhone).
-- **PackTrack and CountDown** are web apps: they open, but their figures cannot be read.
+- **Order Journey and CountDown** open, but do not share figures yet.
 - **Tracking and Ferment Log have no link yet** (the owner's words): their steps cannot open the app. In the code Ferment Log has no address at all (a step for it becomes a plain "Done" step and its tile says it cannot be opened). Tracking has the addresses `amstracking://today` and `amstracking://yesterday` in the catalog, but the Tracking app does not answer them yet, so opening it does not work (see Found while writing, 15).
 - **"After Magic Morning" start.** Walk Through's side is ready (`amswalk://start`); Magic Morning needs a small addition to call it. Until then the walk-through is started with the Start button or a reminder.
 - **No Home Screen widget and no Lock Screen card.** The owner did not pick them.
@@ -624,7 +623,7 @@ Everything here is in the code. Things that already existed in 0.1 and only got 
 - **Skip reasons** (`StepResult.reason`): after Skip a strip "Why?" offers **no time**, **not needed**, **later** (one tap, optional). The reason is cleared if the step stops being skipped. Shown in History as "skipped · no time".
 - **Note** (`StepResult.note`): after Done the green strip has "Note"; it asks "What I did" and keeps a few words. Shown in History and in the card list. Empty text clears it.
 - **Extra steps** (`StepResult.extra`): "Add a step for today" lists library steps not yet in the walk-through. The step goes right after the current open one, for that day only, and a finished walk-through opens again. History adds "· today only".
-- The card header reads "Step N of M · about X min left" (open steps' minutes) instead of the list name. The finished card shows the minutes from start to end and the button "Write in your diary" (opens `amspara://capture`; says so when PARAGON does not open).
+- The card header reads "About X min left" (0.6.4; "Step N of M · " before) (open steps' minutes) instead of the list name. The finished card shows the minutes from start to end and the button "Write in your diary" (opens `amspara://capture`; says so when PARAGON does not open).
 - Skip and Done are wide buttons low on the card. **Keys**: Return = Open (when the step has a page), Space = Done (a step with no page: Space is its one main button), S = Skip.
 - A soft tap in the hand (success feedback) when steps tick themselves or on return.
 - "Try it" in the list editor: the cards of the list, Back / Next (Space = Next), nothing saved, no app opened.
@@ -708,7 +707,7 @@ Changes from the owner's field test of 0.2 (design "B"). 0.3 added only the Boar
 
 ### 17.5 The step card
 - New **Back** button: goes one step back and takes back that step's Done or Skip (the step is open again). The card now has Back, Skip and Done.
-- After **Done**, the green strip shows two clear buttons: **Add a note** (pencil; 16.5 note) and **Not done** (4.3). Before, only "Not done" was easy to see and the note button, called "Note", was easy to miss.
+- After **Done**, the green strip shows two clear buttons: **Add a note** (pencil; 16.5 note) and **Not done** (4.3). Before, only "Not done" was easy to see and the note button, called "Note", was easy to miss. (Changed in 0.6.4, see 25.)
 - **Skip** now asks a clear question, "Why skip?", with the reasons **Busy**, **Not needed today**, **Later**, **Other**. A button **Skip the whole walk-through** skips every step still open with one reason and ends the walk-through (it then shows as finished; History shows those steps as skipped with that reason). Before, the reasons (no time, not needed, later) were a small strip after the skip.
 - **Add a step for today** (16.5) has a **New step** button at the top. A step made there is placed after the current step for today only, and is also kept in the step library.
 
@@ -809,3 +808,12 @@ Senders from 21 Dec 2026: Financial Steward (wealth, budget), Triathlon Training
 - "Later" waits until the system has taken the new reminder before it answers iOS.
 - Settings › Reminders looks at the system's permission each time it opens and shows the existing orange line when it is refused.
 - Switching off takes the planned reminders away on a background thread.
+
+## 25. 0.6.4 (27 Dec 2026) — a calmer step card, links to the real apps
+- Step card: "About X min left" only (no "Step N of M"; the bars at the top show the place). The panel with the tile's figures is gone from the card for every step; figures stay on the Board, in the step rows and in the self-tick rule. Smallest height 360 pt (440 before).
+- iPhone "Next" row: badge and "Next · <title>", no second line. Rows elsewhere keep theirs.
+- After Done, the green strip has two buttons of one size and look (card colour, green ink; below the name when the text size is above the standard one; at least 28 pt high, room to tap 6 pt larger): "Note" (`square.and.pencil`, `run-note`) and "Not done" (`arrow.uturn.backward`, `run-not-done`).
+- Replaced apps (`AppCatalog.replaced`): `packtrack` → `orderjourney`, `apnea` → `breathcold`. A saved step is changed when it is READ (`Step.init(from:)`): app, link (`currentLink`) and the title only if it was exactly "PackTrack". No time stamp is touched and reading twice gives the same, so devices agree. An open result of today's walk-through follows; ticked and skipped results stay as they were.
+- The tile `packtrack` keeps its key (his Boards name it) and is called Order Journey.
+- CountDown opens `amscountdown://`. CountDown 0.1.1 does not answer it yet: then the web page opens (`AppCatalog.fallback`, `LinkOpener`), and the link checks do not warn about it; "Test all links" says "Web page" there.
+- 29 apps. `amsbreathcold` and `amscountdown` are in LSApplicationQueriesSchemes, `amsapnea` is out.

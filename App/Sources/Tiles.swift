@@ -447,24 +447,6 @@ struct BoardTile: View {
     }
 }
 
-/// The tile inside a step card (white on the card's colour).
-struct StepTilePanel: View {
-    var reading: TileReading
-    /// 0.4: the panel sits in the app's colour on the yellow or lilac card.
-    var colour: Color = .clear
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(reading.figure).font(.title2.weight(.heavy))
-            Text(reading.line).font(.subheadline)
-            TileGraphicView(graphic: reading.graphic, colour: .white, track: .white.opacity(0.32))
-        }
-        .foregroundStyle(.white)
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colour == .clear ? Color.white.opacity(0.18) : colour, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-}
-
 extension TileGraphic {
     var isSpark: Bool { if case .spark = self { return true }; return false }
 }

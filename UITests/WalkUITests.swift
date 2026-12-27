@@ -30,7 +30,7 @@ final class WalkUITests: XCTestCase {
         find(app, "today-start").tap()
         // Tracking has nothing open in the sample: it ticked by itself, PARAGON is up as step 2 of 6.
         XCTAssertEqual(find(app, "run-title").label, "PARAGON")
-        XCTAssertTrue(find(app, "run-place").label.hasPrefix("Step 2 of 6"))
+        XCTAssertTrue(find(app, "run-place").label.hasPrefix("About "))   // 0.6.4: no "Step 2 of 6"
         find(app, "run-done").tap()
         XCTAssertEqual(find(app, "run-title").label, "Calendar")
         find(app, "run-not-done").tap()                       // the tick is taken back: PARAGON is up again
@@ -123,6 +123,23 @@ final class WalkUITests: XCTestCase {
         find(app, "tile-detail"); find(app, "detail-week"); find(app, "detail-lines"); find(app, "detail-open")
         find(app, "detail-done").tap()
         app.buttons["Go on"].tap(); find(app, "run-title")
+    }
+
+    /// 0.6.4: the calmer step card and the two buttons after Done (pictures with SHOTS).
+    func testStepCard064() {
+        for look in ["light", "dark"] {
+            let app = launch(["-running"], look: look)
+            find(app, "run-done").tap()
+            let note = find(app, "run-note"), not = find(app, "run-not-done")
+            XCTAssertEqual(note.frame.width, not.frame.width, accuracy: 1)
+            XCTAssertFalse(find(app, "run-place").label.contains("Step"))
+            if let folder = ProcessInfo.processInfo.environment["SHOTS"] {
+                sleep(1)
+                let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+                try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(device)-064-\(look).png"))
+            }
+            note.tap(); XCTAssertTrue(app.alerts.textFields.firstMatch.waitForExistence(timeout: 5))
+        }
     }
 
     /// The pictures for How it works and for checking by eye — only with TEST_RUNNER_SHOTS=<folder>.
