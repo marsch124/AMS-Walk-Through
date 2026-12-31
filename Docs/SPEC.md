@@ -817,3 +817,12 @@ Senders from 21 Dec 2026: Financial Steward (wealth, budget), Triathlon Training
 - The tile `packtrack` keeps its key (his Boards name it) and is called Order Journey.
 - CountDown opens `amscountdown://`. CountDown 0.1.1 does not answer it yet: then the web page opens (`AppCatalog.fallback`, `LinkOpener`), and the link checks do not warn about it; "Test all links" says "Web page" there.
 - 29 apps. `amsbreathcold` and `amscountdown` are in LSApplicationQueriesSchemes, `amsapnea` is out.
+
+## 26. 0.6.5 (31 Dec 2026) — six new apps can be steps
+- Catalog: `tryit` (`amstryit://`, 34407F), `formcheck` (`amsformcheck://`, A0522D), `places` (`amsplaces://`, D08A00), `paperin` (`amspaperin://`, 9A5B9E), `podcastnotes` (`amspodcastnotes://`, 5B8EDA), `homewatch` (`amshomewatch://`, 295DC8). 35 apps (29 before). Real icons in `App/Resources/AppIcons`. No tiles, no courses. All six schemes are in LSApplicationQueriesSchemes.
+- Only Form Check and Podcast Notes answer their address today. For all six, `AppCatalog.fallback` gives the app's TestFlight page (`itms-beta://beta.itunes.apple.com/v1/app/<number>`, numbers in `AppCatalog.testFlight`) when nothing answers. The daily link check does not warn about an app with a fallback.
+- "Test all links": the words for an app that does not answer come from `AppCatalog.standIn`: "TestFlight", "Web page" (CountDown) or "Not here".
+- AMS Usage Meter is a Mac menu bar app and cannot be opened from an iPhone or iPad: not in the catalog.
+- A step that got only as far as TestFlight never ticks itself on return (`LinkOpener.open(toTestFlight:)` ends the waiting); a line says to press Done.
+- An older version on another device shows such a step as "Another app"; editing and saving it there loses its app.
+- No default list changed: no step is added by itself.

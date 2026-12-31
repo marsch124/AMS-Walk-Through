@@ -1,0 +1,6 @@
+Walk Through 0.6.5: six new apps can be steps
+
+1. Edit a step and look at the app grid: Try It, Form Check, Places We Like, Paper In, Podcast Notes and Home Watch are there with their icons.
+2. A Form Check or Podcast Notes step opens the app directly.
+3. A Try It, Places We Like, Paper In or Home Watch step opens the app's page in TestFlight; tap Open there.
+4. Settings, Test all links: these four say "TestFlight".

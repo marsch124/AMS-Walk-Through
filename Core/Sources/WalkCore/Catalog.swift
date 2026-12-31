@@ -89,6 +89,20 @@ public enum AppCatalog {
         // 0.6.1: Alongside (the OA sponsor companion) opens since its 1.0.1 (amsalongside://).
         AppEntry(key: "alongside", name: "Alongside", symbol: "person.2.fill", hex: "E3A33B",
                  links: [AppLink("Open", "amsalongside://")], tile: ""),
+        // 0.6.5: his new apps of 31 Dec 2026. Form Check and Podcast Notes answer their link; the other four open
+        // their TestFlight page until a version of them does (`testFlight`). Usage Meter is a Mac app: not here.
+        AppEntry(key: "tryit", name: "Try It", symbol: "flask.fill", hex: "34407F",
+                 links: [AppLink("Open", "amstryit://")], tile: ""),
+        AppEntry(key: "formcheck", name: "Form Check", symbol: "figure.golf", hex: "A0522D",
+                 links: [AppLink("Open", "amsformcheck://")], tile: ""),
+        AppEntry(key: "places", name: "Places We Like", symbol: "mappin.and.ellipse", hex: "D08A00",
+                 links: [AppLink("Open", "amsplaces://")], tile: ""),
+        AppEntry(key: "paperin", name: "Paper In", symbol: "envelope.open.fill", hex: "9A5B9E",
+                 links: [AppLink("Open", "amspaperin://")], tile: ""),
+        AppEntry(key: "podcastnotes", name: "Podcast Notes", symbol: "headphones", hex: "5B8EDA",
+                 links: [AppLink("Open", "amspodcastnotes://")], tile: ""),
+        AppEntry(key: "homewatch", name: "Home Watch", symbol: "house.fill", hex: "295DC8",
+                 links: [AppLink("Open", "amshomewatch://")], tile: ""),
     ]
     public static func entry(_ key: String) -> AppEntry? { let k = replaced[key] ?? key; return all.first { $0.key == k } }
 
@@ -96,9 +110,20 @@ public enum AppCatalog {
     public static let replaced = ["packtrack": "orderjourney", "apnea": "breathcold"]
     /// CountDown is a real app since 26 Dec 2026. Until a version of it answers this link, the web page opens instead.
     public static let countdownOpen = "amscountdown://"
+    /// The new apps of 31 Dec 2026 by their address, with their page number in TestFlight (0.6.5).
+    public static let testFlight = [
+        "amstryit://": "6854500249", "amsformcheck://": "6854501801", "amsplaces://": "6854505600",
+        "amspaperin://": "6854507457", "amspodcastnotes://": "6854498002", "amshomewatch://": "6854504981",
+    ]
     /// The page to open when nothing on the device answers `link`; nil = none.
     public static func fallback(_ link: String) -> String? {
-        link.hasPrefix(countdownOpen) ? "https://marsch124.github.io/AMS-CountDown/" : nil
+        if let id = testFlight.first(where: { link.hasPrefix($0.key) })?.value { return "itms-beta://beta.itunes.apple.com/v1/app/" + id }
+        return link.hasPrefix(countdownOpen) ? "https://marsch124.github.io/AMS-CountDown/" : nil
+    }
+    /// What "Test all links" says about an app that does not answer: where its button leads instead.
+    public static func standIn(_ link: String) -> String {
+        guard let page = fallback(link) else { return "Not here" }
+        return page.hasPrefix("itms-beta") ? "TestFlight" : "Web page"
     }
     /// An address saved by an older version, as it is today (0.6.4). Any other address stays as it is.
     public static func currentLink(_ link: String) -> String {

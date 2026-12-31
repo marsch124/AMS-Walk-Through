@@ -324,7 +324,7 @@ private struct LinkTestScreen: View {
                         }
                         Spacer(minLength: 4)
                         if let ok {
-                            Label(ok ? "Opens" : a.links.first.flatMap { AppCatalog.fallback($0.url) } != nil ? "Web page" : "Not here", systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            Label(ok ? "Opens" : a.links.first.map { AppCatalog.standIn($0.url) } ?? "Not here", systemImage: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
                                 .font(.footnote.weight(.bold)).foregroundStyle(ok ? Theme.done : Theme.skipped)
                         }
                         if let u = a.links.first.flatMap({ URL(string: $0.url) }) {

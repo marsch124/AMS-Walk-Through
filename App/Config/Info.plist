@@ -69,6 +69,12 @@
 		<string>amsbackup</string>
 		<string>amsfermentlog</string>
 		<string>amsalongside</string>
+		<string>amstryit</string>
+		<string>amsformcheck</string>
+		<string>amsplaces</string>
+		<string>amspaperin</string>
+		<string>amspodcastnotes</string>
+		<string>amshomewatch</string>
 	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Walk Through reads your calendar to show today's and tomorrow's events on the Calendar tile. Nothing is changed.</string>

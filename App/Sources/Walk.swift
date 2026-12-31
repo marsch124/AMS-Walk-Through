@@ -125,7 +125,11 @@ final class Walk: ObservableObject {
         defaults.set(r.stepID, forKey: "waiting.step"); defaults.set(record?.id, forKey: "waiting.run")
         defaults.set(Date(), forKey: "waiting.at"); defaults.set(false, forKey: "waiting.left")
         let name = address.hasPrefix("x-fantastical") && !step.link.hasPrefix("x-fantastical") ? "Fantastical" : (step.appName.isEmpty ? step.title : step.appName)
-        LinkOpener.open(url) { [weak self] ok in
+        LinkOpener.open(url, toTestFlight: { [weak self] in
+            // Only its page in TestFlight opens (0.6.5): coming back proves nothing, so this step never ticks itself.
+            self?.clearWaiting()
+            self?.problem = "\(name) opens through TestFlight: tap Open there. Press Done here when you have finished."
+        }) { [weak self] ok in
             Task { @MainActor in
                 guard let self, !ok else { return }
                 self.clearWaiting()
@@ -313,13 +317,14 @@ enum CalendarChoice {
     static var fantastical: Bool { UserDefaults.standard.bool(forKey: key) }
 }
 
-/// Opens an app's address; when nothing answers, the page that stands in for it, if there is one (0.6.4: CountDown).
+/// Opens an app's address; when nothing answers, the page that stands in for it, if there is one (0.6.4: CountDown; 0.6.5: TestFlight for new apps).
 @MainActor
 enum LinkOpener {
-    static func open(_ url: URL, done: @escaping @MainActor (Bool) -> Void) {
+    static func open(_ url: URL, toTestFlight: (@MainActor () -> Void)? = nil, done: @escaping @MainActor (Bool) -> Void) {
         UIApplication.shared.open(url, options: [:]) { ok in
             Task { @MainActor in
                 guard !ok, let page = AppCatalog.fallback(url.absoluteString).flatMap({ URL(string: $0) }) else { done(ok); return }
+                if AppCatalog.standIn(url.absoluteString) == "TestFlight" { toTestFlight?() }
                 UIApplication.shared.open(page, options: [:]) { ok in Task { @MainActor in done(ok) } }
             }
         }

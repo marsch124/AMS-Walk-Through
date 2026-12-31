@@ -4,7 +4,7 @@ import Foundation
 // The screens only draw it. The truth is the code: a line describes only what is on a screen in this version.
 
 public enum Guide {
-    public static let appVersion = "0.6.4"
+    public static let appVersion = "0.6.5"
 
     /// A numbered circle on a picture, given as fractions (0…1) of the picture's width and height.
     public struct Circle: Sendable, Equatable {
@@ -157,7 +157,7 @@ public enum Guide {
             Line("Tracking sends its count (\"4 of 6\"), Stop Complaining its days (\"7 of 21\"); other apps follow later."),
             Line("\"Example figures\" in Settings fills empty tiles with invented ones, marked Demo."),
             Line("\"Test all links\" in Settings shows which apps open from here; once a day a red note on Today names one that stopped."),
-            Line("PackTrack and CountDown are web apps: they open, but their figures cannot be read."),
+            Line("Try It, Places We Like, Paper In and Home Watch open through TestFlight: press Done yourself."),
         ]),
         part("signs", "Signs in this app", "signpost.right.fill", "7A5AA6", signs: signs, [
             Line("Every mark and colour that means something is listed here."),

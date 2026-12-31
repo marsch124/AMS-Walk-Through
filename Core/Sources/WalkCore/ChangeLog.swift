@@ -13,6 +13,13 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.6.5", date: "31 Dec 2026", new: [
+            "Six of your new apps can be a step: Try It, Form Check, Places We Like, Paper In, Podcast Notes and Home Watch. Pick one in a step's app grid. Usage Meter is not there: it runs only on the Mac.",
+            "Form Check and Podcast Notes open directly. Try It, Places We Like, Paper In and Home Watch have no address of their own yet: their step opens the app's page in TestFlight, where you tap Open. Such a step does not tick itself when you come back; press Done.",
+        ], changed: [
+            "Apps a step can open: 35 now, 29 before.",
+            "\"Test all links\" in Settings says \"TestFlight\" for a new app that does not answer directly yet.",
+        ], fixed: []),
         ChangeEntry(version: "0.6.4", date: "27 Dec 2026", new: [
             "Breath & Cold can be a step: Cold Shower, Breathing or Apnea.",
         ], changed: [
