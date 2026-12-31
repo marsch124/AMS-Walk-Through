@@ -1,0 +1,4 @@
+Walk Through 0.6.7: boxes you can see
+
+1. Edit a step: are Title and What to do there clearly boxes, also at night?
+2. Edit a list: does the list name look like something you can change?

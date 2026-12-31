@@ -87,6 +87,7 @@ struct StepLibrary: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search steps", text: $query)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .textFieldStyle(.plain)   // the search card is its frame
                     .accessibilityIdentifier("library-search")
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }

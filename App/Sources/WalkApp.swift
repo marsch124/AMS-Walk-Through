@@ -22,6 +22,8 @@ struct WalkApp: App {
             RootView()
                 .environmentObject(store).environmentObject(tiles).environmentObject(walk)
                 .modifier(TestLook())
+                // 0.6.7 (his order): every box he types in is seen, also when empty.
+                .textFieldStyle(.seen)
         }
     }
 }

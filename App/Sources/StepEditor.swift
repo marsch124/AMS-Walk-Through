@@ -165,11 +165,11 @@ struct StepEditor: View {
     private var otherSection: some View {
         VStack(spacing: Theme.gap) {
             field(symbol: "app.badge.fill", colour: Theme.history) {
-                TextField("Name of the app", text: $otherName)
+                TextField("Name of the app", text: $otherName).textFieldStyle(.seen)
                     .onChange(of: otherName) { retitle(otherName) }
             }
             field(symbol: "link", colour: Theme.settings) {
-                TextField("myapp://page", text: $otherLink)
+                TextField("myapp://page", text: $otherLink).textFieldStyle(.seen)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
             }
             Text("The address the other app answers to. Ask Claude if you do not know it.")
@@ -183,10 +183,10 @@ struct StepEditor: View {
     private var wordsCard: some View {
         VStack(spacing: Theme.gap) {
             field(symbol: "textformat", colour: Theme.today) {
-                TextField("Title", text: $title).accessibilityIdentifier("step-title")
+                TextField("Title", text: $title).textFieldStyle(.seen).accessibilityIdentifier("step-title")
             }
             field(symbol: "text.alignleft", colour: Theme.board) {
-                TextField("What to do there", text: $line).accessibilityIdentifier("step-line")
+                TextField("What to do there", text: $line).textFieldStyle(.seen).accessibilityIdentifier("step-line")
             }
         }
         .planCard()

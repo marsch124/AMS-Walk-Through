@@ -13,6 +13,9 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.6.7", date: "31 Dec 2026", new: [], changed: [
+            "Every box you type in now has a clear frame, by day and by night: a step's title and \u{201C}What to do there\u{201D}, the name and link of another app, and a list's name. Before: only faint words, or plain text with no frame.",
+        ], fixed: []),
         ChangeEntry(version: "0.6.6", date: "31 Dec 2026", new: [
             "Four more of your apps can be a step: Garage, Golf Companion, Just in Case and Reuse Companion. Pick one in a step's app grid.",
         ], changed: [

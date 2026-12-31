@@ -158,7 +158,7 @@ struct ListEditor: View {
         VStack(spacing: Theme.gap) {
             HStack(spacing: 8) {
                 IconBadge(symbol: draft.part.symbol, colour: ListPalette.colour(listID))
-                TextField("List name", text: $draft.name)
+                TextField("List name", text: $draft.name).textFieldStyle(.seen)
                     .font(.headline)
                     .accessibilityIdentifier("list-name")
             }

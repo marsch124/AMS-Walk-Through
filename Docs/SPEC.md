@@ -831,3 +831,6 @@ Senders from 21 Dec 2026: Financial Steward (wealth, budget), Triathlon Training
 - Catalog: `garage` (`amsgarage://`, 4A6A8C, car.2.fill), `golf` (`amsgolf://`, 3E8E41, flag.fill), `justincase` (`amsjustincase://`, 7B3F6E, lifepreserver.fill), `reuse` (`amsreuse://`, 8861E3, arrow.3.trianglepath). 39 apps (35 before). Real icons in `App/Resources/AppIcons`, no tiles, no courses, all four schemes in LSApplicationQueriesSchemes, TestFlight page as in section 26.
 - They answer since Garage 0.4.1, Golf Companion 0.7.1, Just in Case 0.2.2 and Reuse Companion 0.4.1, and open as they were left.
 - This replaces the line in section 26 about who answers: Try It 0.2.1, Places We Like 0.2.1, Paper In 0.1.1 and Home Watch 0.1.1 answer too.
+
+## 28. 0.6.7 (31 Dec 2026) — boxes you can see
+- Every typed field has one box (`SeenBox`, `.textFieldStyle(.seen)` on the root view and on every field itself, so sheets have it too): 8 × 5 pt padding, 7 pt corners, white by day, white 10 % at night, a visible line. The step library's search keeps its own card; alerts are Apple's own.
