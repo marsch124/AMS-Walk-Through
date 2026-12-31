@@ -826,3 +826,8 @@ Senders from 21 Dec 2026: Financial Steward (wealth, budget), Triathlon Training
 - A step that got only as far as TestFlight never ticks itself on return (`LinkOpener.open(toTestFlight:)` ends the waiting); a line says to press Done.
 - An older version on another device shows such a step as "Another app"; editing and saving it there loses its app.
 - No default list changed: no step is added by itself.
+
+## 27. 0.6.6 (31 Dec 2026) — four more apps can be steps
+- Catalog: `garage` (`amsgarage://`, 4A6A8C, car.2.fill), `golf` (`amsgolf://`, 3E8E41, flag.fill), `justincase` (`amsjustincase://`, 7B3F6E, lifepreserver.fill), `reuse` (`amsreuse://`, 8861E3, arrow.3.trianglepath). 39 apps (35 before). Real icons in `App/Resources/AppIcons`, no tiles, no courses, all four schemes in LSApplicationQueriesSchemes, TestFlight page as in section 26.
+- They answer since Garage 0.4.1, Golf Companion 0.7.1, Just in Case 0.2.2 and Reuse Companion 0.4.1, and open as they were left.
+- This replaces the line in section 26 about who answers: Try It 0.2.1, Places We Like 0.2.1, Paper In 0.1.1 and Home Watch 0.1.1 answer too.

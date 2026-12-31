@@ -1,0 +1,6 @@
+Walk Through 0.6.6: Garage, Golf, Just in Case and Reuse can be steps
+
+1. Update those four apps too: Garage 0.4.1, Golf Companion 0.7.1, Just in Case 0.2.2, Reuse Companion 0.4.1.
+2. Edit a step and look at the app grid: the four are there with their icons.
+3. Open one of these steps: the app opens as you left it. Come back: the step is ticked.
+4. Settings, Test all links: they say "Opens". An app that is not updated yet says "TestFlight".
