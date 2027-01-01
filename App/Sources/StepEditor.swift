@@ -30,6 +30,8 @@ struct StepEditor: View {
     @State private var askWhere = false
     @State private var askGone = false
     @State private var wasStored = false
+    @State private var appSearch = ""
+    @State private var tileSearch = ""
 
     init(step: Step, onSavedAsNew: ((String, String) -> Void)? = nil, onSaved: ((Step) -> Void)? = nil) {
         original = step
@@ -107,12 +109,19 @@ struct StepEditor: View {
     // MARK: (a) the app
 
     private var appGrid: some View {
-        LazyVGrid(columns: columns, spacing: 4) {
-            appCell(key: "", id: "none", name: "No app, just a tick", symbol: AppCatalog.plainSymbol, colour: Color(hex: AppCatalog.plainHex))
-            ForEach(AppCatalog.all) { a in
-                appCell(key: a.key, id: a.key, name: a.name, symbol: a.symbol, colour: a.colour)
+        VStack(spacing: Theme.gap) {
+            GridSearch(text: $appSearch, prompt: "Search apps", id: "step-app-search")
+            LazyVGrid(columns: columns, spacing: 4) {
+                ForEach(GridPick.apps(appSearch), id: \.self) { key in
+                    if let a = AppCatalog.entry(key) {
+                        appCell(key: a.key, id: a.key, name: a.name, symbol: a.symbol, colour: a.colour)
+                    } else if key == "other" {
+                        appCell(key: "other", id: "other", name: "Another app", symbol: "arrow.up.forward.app.fill", colour: Theme.history)
+                    } else {
+                        appCell(key: "", id: "none", name: "No app, just a tick", symbol: AppCatalog.plainSymbol, colour: Color(hex: AppCatalog.plainHex))
+                    }
+                }
             }
-            appCell(key: "other", id: "other", name: "Another app", symbol: "arrow.up.forward.app.fill", colour: Theme.history)
         }
         .planCard()
     }
@@ -238,10 +247,21 @@ struct StepEditor: View {
     }
 
     private var tileGrid: some View {
-        LazyVGrid(columns: columns, spacing: 4) {
-            tileCell(key: "", name: "None", symbol: "rectangle.dashed", colour: Theme.settings)
-            ForEach(TileCatalog.all) { t in
-                tileCell(key: t.key, name: t.name, symbol: t.symbol, colour: t.colour)
+        VStack(spacing: Theme.gap) {
+            GridSearch(text: $tileSearch, prompt: "Search tiles", id: "step-tile-search")
+            let keys = GridPick.tiles(tileSearch)
+            if keys.isEmpty {
+                Text("No tile has \u{201C}\(tileSearch)\u{201D} in its name.").font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            LazyVGrid(columns: columns, spacing: 4) {
+                ForEach(keys, id: \.self) { key in
+                    if let t = TileCatalog.entry(key) {
+                        tileCell(key: t.key, name: t.name, symbol: t.symbol, colour: t.colour)
+                    } else {
+                        tileCell(key: "", name: "None", symbol: "rectangle.dashed", colour: Theme.settings)
+                    }
+                }
             }
         }
         .planCard()

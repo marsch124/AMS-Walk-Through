@@ -10,6 +10,7 @@ struct TodayScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.horizontalSizeClass) private var width
     var goToPlan: () -> Void
+    @State private var pickingList = false
     @State private var asksStartOver = false
     @State private var noteFor: StepResult?
     @State private var noteText = ""
@@ -186,13 +187,14 @@ struct TodayScreen: View {
     @ViewBuilder private func otherLists(except id: String?) -> some View {
         let lists = store.data.liveLists.filter { $0.id != id && !store.data.steps(of: $0).isEmpty }
         if !lists.isEmpty {
-            Menu {
-                ForEach(lists) { l in Button(l.name) { walk.start(l, short: false) } }
-            } label: {
+            Button { pickingList = true } label: {
                 Label("Walk another list now", systemImage: "arrow.triangle.branch").font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.ink(Theme.today, scheme)).frame(maxWidth: .infinity).padding(.vertical, 8)
                     .background(Theme.wash(Theme.today, scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }.accessibilityIdentifier("today-other-list")
+            }
+            .searchPick(isPresented: $pickingList, items: lists.map { PickItem(id: $0.id, name: $0.name, detail: $0.part.word) },
+                        tint: Theme.today, key: "today-list", afterClose: true) { id in if let l = lists.first(where: { $0.id == id }) { walk.start(l, short: false) } }
+            .accessibilityIdentifier("today-other-list")
         }
     }
 

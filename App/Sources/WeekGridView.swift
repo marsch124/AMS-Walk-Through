@@ -122,6 +122,7 @@ struct PlaceSheet: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+    @State private var typed = ""
     @State private var listID: String?
     @State private var time = Date()
     @State private var remind = true
@@ -134,12 +135,24 @@ struct PlaceSheet: View {
         }
     }
 
+    private var found: [WalkList] {
+        let all = lists
+        // Only while the search field is shown: a word typed earlier must not hide lists once the field is gone.
+        guard all.count > 10 else { return all }
+        return PickSearch.hits(typed, in: all.map { PickItem(id: $0.id, name: $0.name) }).compactMap { hit in all.first { $0.id == hit.id } }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.gap) {
                     PartHeading(text: "Which list", colour: Theme.plan)
-                    ForEach(lists) { l in listRow(l) }
+                    if lists.count > 10 { GridSearch(text: $typed, prompt: "Search lists", id: "place-search") }
+                    ForEach(found) { l in listRow(l) }
+                    if found.isEmpty, !lists.isEmpty {
+                        Text("No list has \u{201C}\(typed)\u{201D} in its name.").font(.footnote).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     noneRow
                     Button { makeOwnList() } label: { Label("New list for this place only", systemImage: "plus") }
                         .buttonStyle(MainButtonStyle(colour: Theme.plan))

@@ -13,6 +13,11 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.6.8", date: "1 Jan 2027", new: [], changed: [
+            "A search in every long list. A step's app grid and its tile grid have a search field above them: type a few letters and only those stay. \u{201C}Another app\u{201D} is always there. The grids themselves are unchanged.",
+            "The Board's \u{201C}Tiles\u{201D} sheet has the same search field. While you search, rows cannot be dragged; empty the field to drag again.",
+            "\u{201C}Walk another list now\u{201D} opens a list with a search field. Before: a plain menu. In Plan, \u{201C}Which list\u{201D} gets a search field once there are more than ten lists.",
+        ], fixed: []),
         ChangeEntry(version: "0.6.7", date: "31 Dec 2026", new: [], changed: [
             "Every box you type in now has a clear frame, by day and by night: a step's title and \u{201C}What to do there\u{201D}, the name and link of another app, and a list's name. Before: only faint words, or plain text with no frame.",
         ], fixed: []),

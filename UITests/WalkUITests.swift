@@ -40,6 +40,32 @@ final class WalkUITests: XCTestCase {
         XCTAssertEqual(find(app, "finished-title").label, "Done for tonight")
     }
 
+    /// 0.6.8: a new step — type in the search above the app grid, pick, and see the app on the card.
+    func testSearchAboveTheGrids() {
+        let app = launch()
+        find(app, "today-start").tap(); find(app, "run-add-step").tap(); find(app, "today-new-step").tap()
+        let field = app.textFields["step-app-search"]
+        XCTAssertTrue(field.waitForExistence(timeout: 8)); field.tap(); field.typeText("gar")
+        let cell = find(app, "step-app-garage")
+        XCTAssertFalse(app.buttons["step-app-none"].exists)
+        XCTAssertTrue(app.buttons["step-app-other"].exists)
+        let x = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); x.name = "appgrid"; x.lifetime = .keepAlways; add(x)
+        cell.tap()
+        XCTAssertEqual(find(app, "step-title").value as? String, "Garage")
+    }
+
+    /// 0.6.8: "Walk another list now" — type, pick, and that list runs.
+    func testWalkAnotherList() {
+        let app = launch()
+        find(app, "today-other-list").tap()
+        let field = app.textFields["today-list-search"]
+        XCTAssertTrue(field.waitForExistence(timeout: 8)); field.typeText("sund")
+        let row = find(app, "today-list-row-Sunday review")
+        row.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        find(app, "run-done")
+    }
+
     func testBoardShowsTilesAndChooser() {
         let app = launch(["-tab", "board"])
         find(app, "board-screen")

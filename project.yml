@@ -13,8 +13,8 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
     # The version lives here only; the Info.plist reads it from these two.
-    MARKETING_VERSION: "0.6.7"
-    CURRENT_PROJECT_VERSION: "15"
+    MARKETING_VERSION: "0.6.8"
+    CURRENT_PROJECT_VERSION: "16"
 packages:
   WalkCore:
     path: Core
@@ -80,6 +80,19 @@ targets:
           UIColorName: ""
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  AMSWalkThroughTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: UnitTests
+    dependencies:
+      - target: AMSWalkThrough
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSWalkThroughTests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/AMS Walk Through.app/AMSWalkThrough
+        BUNDLE_LOADER: $(TEST_HOST)
   AMSWalkThroughUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -99,4 +112,5 @@ schemes:
         AMSWalkThrough: all
     test:
       targets:
+        - AMSWalkThroughTests
         - AMSWalkThroughUITests

@@ -265,19 +265,35 @@ private struct TileChooser: View {
     @State var sizes: [String: String]
     var save: ([String], [String: String]) -> Void
 
-    private var hidden: [TileEntry] { TileCatalog.all.filter { !chosen.contains($0.key) } }
+    @State private var typed = ""
+    private var searching: Bool { !PickSearch.fold(typed).isEmpty }
+    private var shown: [TileEntry] { (searching ? GridPick.kept(typed, of: chosen) : chosen).compactMap { TileCatalog.entry($0) } }
+    private var hidden: [TileEntry] {
+        let keys = TileCatalog.all.map(\.key).filter { !chosen.contains($0) }
+        return (searching ? GridPick.kept(typed, of: keys) : keys).compactMap { TileCatalog.entry($0) }
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(chosen.compactMap { TileCatalog.entry($0) }) { t in
-                        row(t, on: true)
-                    }
-                    .onMove { chosen.move(fromOffsets: $0, toOffset: $1) }
-                } header: { Text("On the \(part.lower) Board") } footer: { Text("Touch and hold a row, then drag it up or down. Small, Wide or Large sets how much room the tile takes.") }
+                    GridSearch(text: $typed, prompt: "Search tiles", id: "tiles-search")
+                        .listRowInsets(EdgeInsets(top: 3, leading: 10, bottom: 3, trailing: 10))
+                }
+                if !searching || !shown.isEmpty {
+                    Section {
+                        ForEach(shown) { t in
+                            row(t, on: true)
+                        }
+                        // No dragging while the search hides some rows: the places would not be the real ones.
+                        .onMove(perform: searching ? nil : { chosen.move(fromOffsets: $0, toOffset: $1) })
+                    } header: { Text("On the \(part.lower) Board") } footer: { Text("Touch and hold a row, then drag it up or down. Small, Wide or Large sets how much room the tile takes.") }
+                }
                 if !hidden.isEmpty {
                     Section("Not shown") { ForEach(hidden) { t in row(t, on: false) } }
+                }
+                if searching, shown.isEmpty, hidden.isEmpty {
+                    Text("No tile has \u{201C}\(typed)\u{201D} in its name.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .listStyle(.insetGrouped)

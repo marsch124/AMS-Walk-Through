@@ -1,0 +1,5 @@
+0.6.8: a search in every long list
+
+1. Edit a step: search above the apps and above the tiles.
+2. Board, Tiles: search on top.
+3. Today: "Walk another list now" opens a list with a search.

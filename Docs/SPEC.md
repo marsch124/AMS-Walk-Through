@@ -1,4 +1,4 @@
-# AMS Walk Through — specification, version 0.4.1 (build 5, 8 Dec 2026)
+# AMS Walk Through — specification, version 0.4.1 (build 5, 8 Dec 2026), with later sections up to 0.6.8
 
 This document describes the code as it is in version 0.4.1. Sections 1 to 15 are the 0.1 text; section 16 lists what 0.2 adds or changes; section 17 lists what 0.4 adds or changes (0.3 added only the Board tile menu, 6.2); section 18 lists 0.4.1. A later section wins wherever it differs from an earlier one. Where the code and another part contradict each other, both are described and the clash is listed at the end under "Found while writing". Nothing real ever goes into this repository: every example, test and picture uses invented values.
 
@@ -834,3 +834,12 @@ Senders from 21 Dec 2026: Financial Steward (wealth, budget), Triathlon Training
 
 ## 28. 0.6.7 (31 Dec 2026) — boxes you can see
 - Every typed field has one box (`SeenBox`, `.textFieldStyle(.seen)` on the root view and on every field itself, so sheets have it too): 8 × 5 pt padding, 7 pt corners, white by day, white 10 % at night, a visible line. The step library's search keeps its own card; alerts are Apple's own.
+
+## 29. 0.6.8 (1 Jan 2027) — a search in every long list
+The shared list `SearchPick` (`App/Sources/SearchPick.swift`, copied unchanged from AMS-Claude-Rules) and its matching: every typed word must be found, capitals and accents do not matter, names that begin with what was typed come first.
+- **Step editor, app grid:** the grid stays; above it a field "Search apps" (`step-app-search`, cross to empty). "No app, just a tick" is gone while typing unless it matches; "Another app" always stays. The chosen app stays chosen even while hidden.
+- **Step editor, tile grid:** the same, "Search tiles" (`step-tile-search`); a tile is also found by its app's name; "None" like "No app"; a line says when nothing matches.
+- **Board, Tiles sheet:** the same field on top (`tiles-search`) filters both sections and keeps their order; rows cannot be dragged while searching.
+- **Today, "Walk another list now"** (`today-other-list`): opens the searchable list (each row: name, part of the day; rows `today-list-row-<name>`).
+- **Plan, "Which list":** a field "Search lists" (`place-search`) above the rows once there are more than ten lists.
+- The grids' matching is `GridPick` (`App/Sources/PickFilter.swift`). Tests: `UnitTests/SearchPickTests.swift`, `testSearchAboveTheGrids`.
